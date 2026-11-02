@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Vault - New Bot Web Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f0f23;
+            --bg-secondary: #1a1a3a;
+            --card: #16213e;
+            --card-secondary: #0f0f23;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary: #64748b;
+            --muted: #a8b2d1;
+            --border: #334155;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --info: #3b82f6;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--muted);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(79, 70, 229, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(30, 64, 139, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 40% 60%, rgba(168, 178, 209, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 60px 60px;
+    opacity: 0.15;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .nav-btn {
+            @apply flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200;
+        }
+
+        .nav-btn.active {
+            @apply bg-primary text-white;
+        }
+
+        .nav-btn:hover:not(.active) {
+            @apply bg-primary/10 text-primary hover:bg-primary/15;
+        }
+
+        .sidebar-link {
+            @apply flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 hover:bg-card;
+        }
+
+        .sidebar-link.active {
+            @apply bg-card text-primary;
+        }
+
+        .card {
+            @apply bg-card-secondary rounded-xl p-5 border border-border/30 backdrop-blur-sm;
+        }
+
+        .input-field {
+            @apply w-full px-4 py-3 rounded-lg border border-border/30 bg-bg-secondary text-sm placeholder-muted/40 focus:outline-none focus:border-primary focus:bg-bg transition-all;
+        }
+
+        .input-field:focus {
+            @apply border-primary;
+        }
+
+        .select-field {
+            @apply input-field appearance-none cursor-pointer bg-bg-secondary rounded-lg pr-10 py-3;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-right: 12px;
+            background-align: right;
+        }
+
+        .btn-primary {
+            @apply bg-primary text-white px-6 py-3 rounded-lg font-medium transition-all duration-200 hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/25;
+        }
+
+        .btn-primary:hover {
+            @apply bg-primary-hover transform -translate-y-0.5;
+        }
+
+        .btn-secondary {
+            @apply bg-bg-secondary text-muted px-6 py-3 rounded-lg font-medium transition-all duration-200 hover:bg-card focus:outline-none focus:ring-2 focus:ring-border/20;
+        }
+
+        .btn-danger {
+            @apply bg-error/10 text-error px-6 py-3 rounded-lg font-medium transition-all duration-200 hover:bg-error/20 focus:outline-none focus:ring-2 focus:ring-error/20;
+        }
+
+        .tab-pane {
+            @apply hidden;
+        }
+
+        .tab-pane.active {
+            @apply block;
+        }
+
+        .feature-toggle {
+            @apply flex items-center gap-3 px-4 py-2 rounded-lg border border-border/20 hover:bg-bg-secondary transition-all;
+        }
+
+        .feature-toggle input[type="checkbox"] {
+            @apply w-5 h-5 rounded border-border accent-primary cursor-pointer;
+        }
+
+        .status-dot {
+            @apply w-3 h-3 rounded-full;
+        }
+
+        .status-dot.on {
+            @apply bg-success;
+        }
+
+        .status-dot.off {
+            @apply bg-error;
+        }
+
+        .preset-item {
+            @apply flex items-center gap-3 px-3 py-2 rounded-lg border border-border/20 hover:bg-bg-secondary transition-all;
+        }
+
+        .preset-amount {
+            @apply bg-primary text-white px-3 py-1 rounded text-xs font-medium;
+        }
+
+        .close-btn {
+            @apply text-muted hover:text-error transition-colors;
+        }
+
+        .modal-overlay {
+            @apply fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center;
+        }
+
+        .modal-overlay.active {
+            @apply visible;
+        }
+
+        .modal {
+            @apply bg-card-secondary rounded-xl p-6 w-full max-w-2xl border border-border/30 transform scale-95 origin-center transition-all duration-200;
+        }
+
+        .modal-overlay.active .modal {
+            @apply scale-100;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-fade-in-up {
+            animation: fadeInUp 0.3s ease-out forwards;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--secondary);
+        }
+
+        @media (max-width: 640px) {
+            .sidebar {
+                display: none;
+            }
+            
+            .main-content {
+                margin-left: 0 !important;
+                margin-top: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    <div class="grid-overlay"></div>
+
+    <!-- Navigation Sidebar -->
+    <aside class="sidebar fixed left-0 top-0 bottom-0 w-64 px-6 py-8 transition-all duration-300" id="sidebar">
+        <nav class="space-y-2">
+            <a href="#" class="nav-btn active" data-tab="dashboard">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 6v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2h6a2 2 0 012 2v6z" />
+                </svg>
+                Dashboard
+            </a>
+            
+            <a href="#" class="nav-btn" data-tab="ticket">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M11.08 3.05a1 1 0 011.27 0.28l1.32 1.32a1 1 0 010 1.41L2.68 12.07a1 1 0 010-.94l1.32-1.32a1 1 0 011.27-.28z" />
+                    <path d="M12 2l3.29 6.86a1 1 0 00.987.05L20 8l-5 3-5-3.01.987-1.01a1 1 0 00-.027-1.99L6.23 2l.728.005z" />
+                    <path d="M22 4l-3 9a1 1 0 01-.987.11L12 15.08l-4.01-2.12a1 1 0 01-.985-.1l-3.98 2.09a1 1 0 01-.986-.09L2 6l3-9a1 1 0 01.986-.08z" />
+                </svg>
+                Ticket System
+            </a>
+            
+            <a href="#" class="nav-btn" data-tab="payment">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M18 10a4 4 0 11-8 0" />
+                    <path d="M12 6a4 4 0 100 8" />
+                </svg>
+                Payment System
+            </a>
+            
+            <a href="#" class="nav-btn" data-tab="store">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <line x1="3" y9 x1="21" y9="9" />
+                    <line x1="9" y21 x1="9" y3="21" />
+                </svg>
+                Store System
+            </a>
+            
+            <a href="#" class="nav-btn" data-tab="community">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 22s8-4 8-10V5l-8-2-8 2v8c0 6 8 10 8 10z" />
+                    <path d="M9 12l2 2 4-4m5.618-4.016L12 9l-3 3" />
+                </svg>
+                Community
+            </a>
+            
+            <a href="#" class="nav-btn" data-tab="general">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2" />
+                </svg>
+                General
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content ml-64 min-h-screen pt-16 px-8 pb-8">
+        <div class="container mx-auto max-w-7xl">
+            <!-- Header -->
+            <header class="mb-8">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-white">Trading Vault New Bot</h1>
+                        <p class="text-muted/60 text-sm">Web Panel Configuration</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm text-muted/60" id="server-status">Connecting...</span>
+                        <button id="refresh-btn" class="btn-secondary text-sm px-4 py-2">Refresh</button>
+                    </div>
+                </div>
+                <p class="text-muted/50 text-sm mb-6">All settings are stored in Firebase and applied instantly. Changes here will affect the bot's behavior.</p>
+            </header>
+
+            <!-- Tabs Content -->
+            <div class="space-y-6">
+                
+                <!-- Dashboard Tab -->
+                <section id="tab-dashboard" class="tab-pane active">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Feature Toggles</h3>
+                            <div id="toggle-container" class="space-y-2">
+                                <!-- Dynamically generated -->
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Bot Statistics</h3>
+                            <div id="stats-panel" class="space-y-3">
+                                <p class="text-muted/50">Loading...</p>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Uptime</h3>
+                            <div id="uptime-panel" class="text-sm">
+                                <p class="text-muted/50">Not running</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Ticket System Tab -->
+                <section id="tab-ticket" class="tab-pane">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Ticket Categories</h3>
+                            <div id="ticket-categories" class="space-y-3">
+                                <!-- Dynamically generated -->
+                            </div>
+                            <button onclick="addTicketCategory()" class="btn-secondary w-full mt-3 text-sm">
+                                Add Category
+                            </button>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Ticket Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Default Priority</label>
+                                    <select id="default-priority" class="input-field">
+                                        <option value="Low">Low</option>
+                                        <option value="Medium" selected>Medium</option>
+                                        <option value="High">High</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Auto-Close Minutes</label>
+                                    <input type="number" id="auto-close-minutes" class="input-field" placeholder="60" min="1" max="1440">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Enable Transcripts</label>
+                                    <label class="feature-toggle">
+                                        <input type="checkbox" id="transcript-enabled" class="feature-toggle-input">
+                                        <span class="status-dot off" id="transcript-dot"></span>
+                                        <span>Enabled</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Payment System Tab -->
+                <section id="tab-payment" class="tab-pane">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Wallet Addresses</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">INR UPI Wallet</label>
+                                    <input type="text" id="inr-wallet" class="input-field" placeholder="example@upi" maxlength="50">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">LTC Crypto Wallet</label>
+                                    <input type="text" id="ltc-wallet" class="input-field" placeholder="ltc1q..." maxlength="80">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Preset Amounts</label>
+                                    <p class="text-muted/50 text-sm mb-2">Comma-separated (e.g., 10,25,50,100)</p>
+                                    <input type="text" id="preset-amounts" class="input-field" placeholder="10,25,50,100">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">QR Code Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">QR Code Directory (INR)</label>
+                                    <input type="text" id="upi-qr-dir" class="input-field" placeholder="data_files/upi_qr_codes">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">QR Code Directory (LTC)</label>
+                                    <input type="text" id="ltc-qr-dir" class="input-field" placeholder="data_files/ltc_qr_codes">
+                                </div>
+                                <button onclick="savePresetAmounts()" class="btn-primary w-full mt-4">
+                                    Save Preset Amounts
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Store System Tab -->
+                <section id="tab-store" class="tab-pane">
+                    <div class="space-y-4">
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Store Items</h3>
+                            <div id="store-items" class="h-64 overflow-y-auto space-y-2">
+                                <!-- Dynamically generated -->
+                            </div>
+                            <button onclick="addStoreItem()" class="btn-secondary text-sm w-full mb-3">
+                                Add Item
+                            </button>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Store Categories</h3>
+                            <div id="store-categories" class="space-y-3">
+                                <div>
+                                    <select class="input-field">
+                                        <option value="Capes">Capes</option>
+                                        <option value="Minecraft Accounts">Minecraft Accounts</option>
+                                        <option value="Discord Nitro">Discord Nitro</option>
+                                        <option value="Boosts">Boosts</option>
+                                        <option value="Decorations">Decorations</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <!-- More categories can be added -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Community Tab -->
+                <section id="tab-community" class="tab-pane">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Giveaway Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Default Duration (hours)</label>
+                                    <input type="number" id="default-duration" class="input-field" value="24" min="1" max="168">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Announcement Channel ID</label>
+                                    <input type="text" id="giveaway-announce-channel" class="input-field" placeholder="channel-id">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Required Roles (comma-separated)</label>
+                                    <input type="text" id="required-roles" class="input-field" placeholder="role-id-1,role-id-2">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Welcomer Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Welcome Message</label>
+                                    <textarea id="welcome-message" class="input-field w-full h-20" rows="3">Welcome to the server, {member.mention}! 🎉</textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Goodbye Message</label>
+                                    <textarea id="goodbye-message" class="input-field w-full h-20" rows="3">Goodbye, {member.mention}. We will miss you! 👋</textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Role Assignment</label>
+                                    <input type="text" id="role-assignment" class="input-field" placeholder="role-id-to-assign">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <h3 class="font-semibold text-muted mb-4">Invite Tracker</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Leaderboard Channel ID</label>
+                                <input type="text" id="leaderboard-channel" class="input-field" placeholder="channel-id">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Top Invitee Role ID</label>
+                                <input type="text" id="top-invitees-role" class="input-field" placeholder="role-id">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Top Invitee Limit</label>
+                                <select id="top-invitees-limit" class="input-field">
+                                    <option value="5">5</option>
+                                    <option value="10" selected>10</option>
+                                    <option value="15">15</option>
+                                    <option value="20">20</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- General Tab -->
+                <section id="tab-general" class="tab-pane">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Bot Settings</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Command Prefix</label>
+                                    <input type="text" id="bot-prefix" class="input-field" value="/" maxlength="10">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Auto-Chat Interval (minutes)</label>
+                                    <input type="number" id="auto-chat-interval" class="input-field" value="30" min="1" max="1440">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3 class="font-semibold text-muted mb-4">Server Info Display</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="flex items-center gap-2">
+                                        <input type="checkbox" id="show-boost" class="feature-toggle-input" checked>
+                                        <span>Show Boost Level</span>
+                                    </label>
+                                </div>
+                                <div>
+                                    <label class="flex items-center gap-2">
+                                        <input type="checkbox" id="show-verification" class="feature-toggle-input" checked>
+                                        <span>Show Verification Level</span>
+                                    </label>
+                                </div>
+                                <div>
+                                    <label class="flex items-center gap-2">
+                                        <input type="checkbox" id="show-region" class="feature-toggle-input" checked>
+                                        <span>Show Region</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <h3 class="font-semibold text-muted mb-4">Eight Ball Responses</h3>
+                        <p class="text-muted/50 text-sm mb-4">One response per line</p>
+                        <textarea id="eightball-responses" class="input-field w-full h-40" rows="5">Yes, definitely.
+It is certain.
+Without a doubt.
+Yes, absolutely.
+You may rely on it.
+As I see it, yes.
+Most likely.
+Outlook good.
+Yes.
+Signs point to yes.
+Reply hazy, try again.
+Ask again later.
+Better not tell you now.
+Cannot predict now.
+Concentrate and ask again.
+Dont count on it.
+My reply is no.
+My sources say no.
+Outlook not so good.
+Very doubtful.</textarea>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Save Modal -->
+    <div id="save-modal" class="modal-overlay" role="dialog" aria-modal="true">
+        <div class="modal bg-white text-black p-6 rounded-xl max-w-sm">
+            <h3 class="text-xl font-bold mb-4">Settings Saved!</h3>
+            <p class="text-muted mb-6">Your configuration has been saved to Firebase.</p>
+            <button onclick="closeSaveModal()" class="btn-primary w-full py-2">OK</button>
+        </div>
+    </div>
+
+    <script>
+        // Initialize
+        let currentConfig = {};
+        let isSaving = false;
+        
+        // DOM Elements
+        const toggleContainer = document.getElementById('toggle-container');
+        const saveBtn = document.querySelector('button[type="submit"]');
+        const saveModal = document.getElementById('save-modal');
+        
+        // Initialize feature toggles
+        function renderToggles(config) {
+            const toggles = config.feature_toggles || {};
+            const toggleKeys = [
+                'tickets', 'purchases', 'giveaways', 'welcomer', 
+                'invite_tracker', 'vouch', 'payments', 'auto_chat',
+                'serverinfo', 'eightball', 'poll', 'suggest'
+            ];
+            
+            toggleContainer.innerHTML = toggleKeys.map(key => {
+                const isChecked = toggles[key] !== false;
+                return `
+                    <div class="feature-toggle">
+                        <input type="checkbox" 
+                               class="feature-toggle-input" 
+                               id="toggle-${key}" 
+                               ${isChecked ? 'checked' : ''}
+                               data-key="${key}">
+                        <span>${key.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}</span>
+                    </div>
+                `;
+            }).join('');
+            
+            // Add event listeners
+            toggleContainer.querySelectorAll('input').forEach(input => {
+                input.addEventListener('change', () => saveConfig('feature_toggles', input.dataset.key, input.checked));
+            });
+        }
+        
+        // Save config to Firebase
+        async function saveConfigSection(section, data) {
+            if (isSaving) return;
+            isSaving = true;
+            
+            try {
+                const response = await fetch('/api/' + section + '-config', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data),
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showSaveModal('✅ ' + result.message || 'Configuration saved successfully!');
+                    // Reload config after short delay
+                    setTimeout(() => loadConfig(), 500);
+                    return true;
+                } else {
+                    showSaveModal('❌ ' + (result.error || 'Failed to save'));
+                    return false;
+                }
+            } catch (error) {
+                showSaveModal('❌ Error saving configuration');
+                console.error('Save error:', error);
+                return false;
+            } finally {
+                isSaving = false;
+            }
+        }
+        
+        function showSaveModal(message) {
+            const modal = document.getElementById('save-modal');
+            modal.querySelector('p').textContent = message.substring(2);
+            modal.classList.add('active');
+            setTimeout(() => modal.classList.remove('active'), 3000);
+        }
+        
+        function closeSaveModal() {
+            const modal = document.getElementById('save-modal');
+            modal.classList.remove('active');
+        }
+        
+        // Load config from Firebase
+        async function loadConfig() {
+            try {
+                const response = await fetch('/api/config');
+                const config = await response.json();
+                currentConfig = config;
+                
+                // Update UI
+                renderToggles(config);
+                updateDashboardStats(config);
+                
+                // Populate ticket settings
+                const tc = config.ticket_config || {};
+                document.getElementById('default-priority').value = tc.default_priority || 'Medium';
+                document.getElementById('auto-close-minutes').value = tc.auto_close_minutes || 60;
+                document.getElementById('transcript-enabled').checked = tc.transcript_enabled !== false;
+                updateStatusDot('transcript-enabled', tc.transcript_enabled !== false);
+                
+                // Populate payment settings
+                const pc = config.payment_config || {};
+                document.getElementById('inr-wallet').value = pc.inr_wallet_address || '';
+                document.getElementById('ltc-wallet').value = pc.ltc_wallet_address || '';
+                document.getElementById('preset-amounts').value = (pc.preset_amounts || []).join(',');
+                document.getElementById('upi-qr-dir').value = pc.qr_code_dir || 'data_files/upi_qr_codes';
+                document.getElementById('ltc-qr-dir').value = pc.ltc_qr_code_dir || 'data_files/ltc_qr_codes';
+                
+                // Populate store settings
+                const sc = config.store_config || {};
+                renderStoreItems(sc.items || []);
+                
+                // Populate community settings
+                const gc = config.giveaway_config || {};
+                document.getElementById('default-duration').value = gc.default_duration_hours || 24;
+                document.getElementById('giveaway-announce-channel').value = gc.announcement_channel || '';
+                document.getElementById('required-roles').value = (gc.required_roles || []).join(',');
+                
+                const wc = config.welcomer_config || {};
+                document.getElementById('welcome-message').value = wc.welcome_message || '';
+                document.getElementById('goodbye-message').value = wc.goodbye_message || '';
+                document.getElementById('role-assignment').value = wc.role_assignment || '';
+                
+                const ic = config.invite_config || {};
+                document.getElementById('leaderboard-channel').value = ic.leaderboard_channel || '';
+                document.getElementById('top-invitees-role').value = ic.top_invitees_role || '';
+                document.getElementById('top-invitees-limit').value = ic.top_invitees_limit || 10;
+                
+                const vcc = config.vouch_config || {};
+                // Vouch config is read-only in panel typically
+                
+                const acc = config.auto_chat_config || {};
+                document.getElementById('auto-chat-interval').value = acc.interval_minutes || 30;
+                
+                const scinfo = config.serverinfo_config || {};
+                document.getElementById('show-boost').checked = scinfo.show_boost !== false;
+                document.getElementById('show-verification').checked = scinfo.show_verification !== false;
+                document.getElementById('show-region').checked = scinfo.show_region !== false;
+                
+                const uc = config.utils_config || {};
+                document.getElementById('eightball-responses').value = (uc.eightball_responses || []).join('\n');
+                
+            } catch (error) {
+                console.error('Failed to load config:', error);
+            }
+        }
+        
+        function updateStatusDot(id, isChecked) {
+            const dot = document.getElementById(id.replace('enabled', 'dot'));
+            if (dot) {
+                dot.classList.toggle('on', isChecked);
+                dot.classList.toggle('off', !isChecked);
+            }
+        }
+        
+        function updateDashboardStats(config) {
+            const statsPanel = document.getElementById('stats-panel');
+            const featureCount = Object.values(config.feature_toggles || {}).filter(v => v).length;
+            const totalFeatures = Object.keys(config.feature_toggles || {}).length;
+            
+            statsPanel.innerHTML = `
+                <p class="text-sm text-muted">Features Enabled: ${featureCount}/${totalFeatures}</p>
+                <p class="text-sm text-muted">Last Updated: ${new Date().toLocaleTimeString()}</p>
+            `;
+        }
+        
+        // Render store items
+        function renderStoreItems(items) {
+            const container = document.getElementById('store-items');
+            if (!items || items.length === 0) {
+                container.innerHTML = '<p class="text-muted/50 text-sm">No items configured. Click "Add Item" to add your first item.</p>';
+                return;
+            }
+            
+            container.innerHTML = items.map((item, index) => `
+                <div class="flex items-center gap-3 px-3 py-2 rounded-lg border border-border/20 hover:bg-bg-secondary transition-all">
+                    <input type="text" value="${item.name || ''}" class="flex-1 input-field" 
+                           onchange="updateStoreItem(${index}, 'name', this.value)">
+                    <input type="number" value="${item.price || ''}" class="input-field w-24" 
+                           onchange="updateStoreItem(${index}, 'price', this.value)">
+                    <select class="select-field w-32" 
+                            onchange="updateStoreItem(${index}, 'category', this.value)">
+                        <option value="Capes">Capes</option>
+                        <option value="Minecraft Accounts">Minecraft Accounts</option>
+                        <option value="Discord Nitro">Discord Nitro</option>
+                        <option value="Boosts">Boosts</option>
+                        <option value="Decorations">Decorations</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button onclick="deleteStoreItem(${index})" class="close-btn text-error hover:text-primary">×</button>
+                </div>
+            `).join('');
+        }
+        
+        window.addStoreItem = function() {
+            const container = document.getElementById('store-items');
+            const newItemHtml = `
+                <div class="flex items-center gap-3 px-3 py-2 rounded-lg border border-border/20 hover:bg-bg-secondary transition-all">
+                    <input type="text" class="flex-1 input-field" placeholder="Item name">
+                    <input type="number" class="input-field w-24" placeholder="Price">
+                    <select class="select-field w-32">
+                        <option value="Capes">Capes</option>
+                        <option value="Minecraft Accounts">Minecraft Accounts</option>
+                        <option value="Discord Nitro">Discord Nitro</option>
+                        <option value="Boosts">Boosts</option>
+                        <option value="Decorations">Decorations</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button onclick="deleteStoreItem(event, true)" class="close-btn text-error hover:text-primary">×</button>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', newItemHtml);
+        }
+        
+        window.deleteStoreItem = function(index, isNew) {
+            const container = document.getElementById('store-items');
+            const items = container.querySelectorAll('.flex.items-center.gap-3.px-3.py-2');
+            if (items.length > 1) {
+                container.removeChild(items[index]);
+            }
+        }
+        
+        // Update store item
+        window.updateStoreItem = function(index, field, value) {
+            const items = document.querySelectorAll('#store-items .flex.items-center.gap-3.px-3.py-2');
+            if (items[index]) {
+                const input = items[index].querySelector('input');
+                if (input) input.value = value;
+            }
+        }
+        
+        // Add ticket category
+        window.addTicketCategory = function() {
+            const container = document.getElementById('ticket-categories');
+            const newCategory = `
+                <div class="flex items-center gap-3 px-3 py-2 rounded-lg border border-border/20 hover:bg-bg-secondary transition-all">
+                    <input type="text" class="flex-1 input-field" placeholder="Category name">
+                    <select class="select-field w-32">
+                        <option value="General Support">General Support</option>
+                        <option value="Claim Giveaway">Claim Giveaway</option>
+                        <option value="Enquiry">Enquiry</option>
+                    </select>
+                    <button onclick="deleteTicketCategory(event, true)" class="close-btn text-error hover:text-primary">×</button>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', newCategory);
+        }
+        
+        window.deleteTicketCategory = function(event, isNew) {
+            const container = document.getElementById('ticket-categories');
+            if (container.children.length > 1) {
+                container.removeChild(event.target.closest('.flex'));
+            }
+        }
+        
+        // Save preset amounts
+        window.savePresetAmounts = function() {
+            const amountsInput = document.getElementById('preset-amounts');
+            const amounts = amountsInput.value.split(',')
+                .map(a => a.trim())
+                .filter(a => a);
+            
+            saveConfigSection('payment', {
+                preset_amounts: amounts
+            });
+        }
+        
+        // Initial load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadConfig();
+            
+            // Refresh button
+            document.getElementById('refresh-btn').addEventListener('click', loadConfig);
+            
+            // Form save handlers
+            document.querySelectorAll('form').forEach(form => {
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    // Handle form submission based on which tab is active
+                    const activeTab = document.querySelector('.tab-pane.active');
+                    const tabId = activeTab.id;
+                    
+                    if (tabId === 'tab-ticket') {
+                        saveTicketConfig();
+                    } else if (tabId === 'tab-payment') {
+                        savePresetAmounts();
+                    } else if (tabId === 'tab-store') {
+                        saveStoreConfig();
+                    } else if (tabId === 'tab-community') {
+                        saveCommunityConfig();
+                    } else if (tabId === 'tab-general') {
+                        saveGeneralConfig();
+                    }
+                });
+            });
+        });
+        
+        // Save ticket config
+        function saveTicketConfig() {
+            const categories = [];
+            document.querySelectorAll('#ticket-categories .flex.items-center.gap-3.px-3.py-2').forEach(item => {
+                const name = item.querySelector('input')?.value;
+                if (name) categories.push(name);
+            });
+            
+            saveConfigSection('ticket', {
+                categories: categories,
+                default_priority: document.getElementById('default-priority').value,
+                auto_close_minutes: document.getElementById('auto-close-minutes').value,
+                transcript_enabled: document.getElementById('transcript-enabled').checked
+            });
+        }
+        
+        // Save store config
+        function saveStoreConfig() {
+            const items = [];
+            document.querySelectorAll('#store-items .flex.items-center.gap-3.px-3.py-2').forEach(item => {
+                const name = item.querySelector('input')?.value || '';
+                const price = item.querySelectorAll('input')[1]?.value || '';
+                const category = item.querySelector('select')?.value || 'Other';
+                if (name) items.push({ name, price, category });
+            });
+            
+            saveConfigSection('store', { items: items });
+        }
+        
+        // Save community config
+        function saveCommunityConfig() {
+            saveConfigSection('giveaway', {
+                default_duration_hours: document.getElementById('default-duration').value,
+                announcement_channel: document.getElementById('giveaway-announce-channel').value,
+                required_roles: document.getElementById('required-roles').value.split(',').filter(r => r.trim())
+            });
+            
+            saveConfigSection('welcomer', {
+                welcome_message: document.getElementById('welcome-message').value,
+                goodbye_message: document.getElementById('goodbye-message').value,
+                role_assignment: document.getElementById('role-assignment').value.split(',').filter(r => r.trim())
+            });
+            
+            saveConfigSection('invite', {
+                leaderboard_channel: document.getElementById('leaderboard-channel').value,
+                top_invitees_role: document.getElementById('top-invitees-role').value,
+                top_invitees_limit: document.getElementById('top-invitees-limit').value
+            });
+        }
+        
+        // Save general config
+        function saveGeneralConfig() {
+            saveConfigSection('serverinfo', {
+                show_boost: document.getElementById('show-boost').checked,
+                show_verification: document.getElementById('show-verification').checked,
+                show_region: document.getElementById('show-region').checked
+            });
+            
+            saveConfigSection('utils', {
+                eightball_responses: document.getElementById('eightball-responses').value.split('\n')
+                    .filter(r => r.trim()).map(r => r.trim())
+            });
+        }
+    </script>
+</body>
+</html>
