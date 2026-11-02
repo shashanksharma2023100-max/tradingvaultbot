@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Configuration - Trading Vault{% endblock %}
+
+{% block content %}
+<h1><i class="bi bi-gear"></i> Configuration</h1>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-card-image"></i> Banner Configuration
+            </div>
+            <div class="card-body">
+                <form id="bannerConfigForm">
+                    <div class="mb-3">
+                        <label class="form-label">Ticket Creation Banner</label>
+                        <select class="form-select" id="bannerTicketCreation">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Info Banner</label>
+                        <select class="form-select" id="bannerPaymentInfo">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Rating Banner</label>
+                        <select class="form-select" id="bannerRating">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Vouch Banner</label>
+                        <select class="form-select" id="bannerVouch">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="saveBannerConfig()">Save Banner Config</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-person-plus"></i> Welcome Configuration
+            </div>
+            <div class="card-body">
+                <form id="welcomeConfigForm">
+                    <div class="mb-3">
+                        <label class="form-label">Welcome Enabled</label>
+                        <select class="form-select" id="welcomeEnabled">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Welcome Message</label>
+                        <input type="text" class="form-control" id="welcomeMessage" placeholder="Welcome {user} to the server!">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Goodbye Enabled</label>
+                        <select class="form-select" id="goodbyeEnabled">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Goodbye Message</label>
+                        <input type="text" class="form-control" id="goodbyeMessage" placeholder="Goodbye {user}!">
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="saveWelcomeConfig()">Save Welcome Config</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadBannerConfig() {
+        try {
+            const response = await axios.get('/dashboard/api/config/banner');
+            const config = response.data;
+            
+            document.getElementById('bannerTicketCreation').value = config.ticket_creation ? 'true' : 'false';
+            document.getElementById('bannerPaymentInfo').value = config.payment_info ? 'true' : 'false';
+            document.getElementById('bannerRating').value = config.rating ? 'true' : 'false';
+            document.getElementById('bannerVouch').value = config.vouch ? 'true' : 'false';
+        } catch (error) {
+            console.error('Error loading banner config:', error);
+        }
+    }
+    
+    async function saveBannerConfig() {
+        const config = {
+            ticket_creation: document.getElementById('bannerTicketCreation').value === 'true',
+            payment_info: document.getElementById('bannerPaymentInfo').value === 'true',
+            rating: document.getElementById('bannerRating').value === 'true',
+            vouch: document.getElementById('bannerVouch').value === 'true'
+        };
+        
+        try {
+            const response = await axios.post('/dashboard/api/config/banner', config);
+            if (response.data.status === 'success') {
+                alert('Banner configuration saved successfully!');
+            }
+        } catch (error) {
+            console.error('Error saving banner config:', error);
+            alert('Error saving configuration');
+        }
+    }
+    
+    async function loadWelcomeConfig() {
+        try {
+            const response = await axios.get('/dashboard/api/config/welcome');
+            const config = response.data;
+            
+            document.getElementById('welcomeEnabled').value = config.welcome_enabled ? 'true' : 'false';
+            document.getElementById('welcomeMessage').value = config.welcome_message || '';
+            document.getElementById('goodbyeEnabled').value = config.goodbye_enabled ? 'true' : 'false';
+            document.getElementById('goodbyeMessage').value = config.goodbye_message || '';
+        } catch (error) {
+            console.error('Error loading welcome config:', error);
+        }
+    }
+    
+    async function saveWelcomeConfig() {
+        const config = {
+            welcome_enabled: document.getElementById('welcomeEnabled').value === 'true',
+            welcome_message: document.getElementById('welcomeMessage').value,
+            goodbye_enabled: document.getElementById('goodbyeEnabled').value === 'true',
+            goodbye_message: document.getElementById('goodbyeMessage').value
+        };
+        
+        try {
+            const response = await axios.post('/dashboard/api/config/welcome', config);
+            if (response.data.status === 'success') {
+                alert('Welcome configuration saved successfully!');
+            }
+        } catch (error) {
+            console.error('Error saving welcome config:', error);
+            alert('Error saving configuration');
+        }
+    }
+    
+    loadBannerConfig();
+    loadWelcomeConfig();
+</script>
+{% endblock %}

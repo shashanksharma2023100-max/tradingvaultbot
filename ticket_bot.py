@@ -2139,14 +2139,17 @@ async def on_guild_join(guild):
 
 if __name__ == "__main__":
     import threading
-    from flask import Flask
+    from flask import Flask, send_from_directory
+    import os
     
-    # Create a simple Flask app for Render port requirement
-    app = Flask(__name__)
+    # Create Flask app for Render port requirement and dashboard
+    app = Flask(__name__, template_folder='web_interface/templates')
+    app.secret_key = os.environ.get('SECRET_KEY', 'trading-vault-secret-key')
     
+    # Dashboard routes
     @app.route('/')
     def home():
-        return {"status": "Bot is running", "service": "Discord Bot", "message": "Use /health for health check"}
+        return {"status": "Bot is running", "service": "Discord Bot", "dashboard": "/dashboard/", "health": "/health", "ping": "/ping"}
     
     @app.route('/health')
     def health():
@@ -2156,6 +2159,14 @@ if __name__ == "__main__":
     def ping():
         """Endpoint for keep-alive pings to prevent sleep"""
         return {"status": "pong", "timestamp": datetime.now(timezone.utc).isoformat()}
+    
+    # Import dashboard routes
+    try:
+        from web_interface.dashboard import dashboard_app
+        app.register_blueprint(dashboard_app, url_prefix='/dashboard')
+        print("Dashboard registered at /dashboard")
+    except Exception as e:
+        print(f"Dashboard not available: {e}")
     
     # Start Flask server in a separate thread
     port = int(os.environ.get('PORT', 10000))
@@ -2168,6 +2179,7 @@ if __name__ == "__main__":
     flask_thread.start()
     
     print(f"Flask server started on port {port}")
+    print(f"Dashboard available at: http://localhost:{port}/dashboard")
     
     # Run Discord bot
     bot.run(TOKEN)

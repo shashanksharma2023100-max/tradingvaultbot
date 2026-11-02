@@ -1,6 +1,6 @@
 # Deploying to Render
 
-This guide will help you deploy the Trading Vault Discord bot to Render.
+This guide will help you deploy the Trading Vault Discord bot to Render using **Web Service** with a keep-alive mechanism.
 
 ## Prerequisites
 
@@ -31,7 +31,8 @@ git push origin main
 1. Click **New +** in the Render dashboard
 2. Select **Web Service**
 3. Connect your GitHub repository
-4. Configure the service:
+4. Render will auto-detect `render.yaml` configuration
+5. Configure the service:
 
 **Name**: trading-vault-bot (or your preferred name)
 
@@ -41,23 +42,14 @@ git push origin main
 
 **Runtime**: Python 3
 
-**Build Command**:
-```
-pip install -r requirements.txt
-```
-
-**Start Command**:
-```
-python ticket_bot.py
-```
-
-**Instance Type**: Free (Free Tier) or Standard ($7/month)
+**Instance Type**: Free (Free Tier)
 
 ### 4. Configure Environment Variables
 
 In the **Environment** section, add the following variables:
 
 **Required Variables:**
+- `PORT` - Set to `10000` (default port for the Flask server)
 - `DISCORD_TOKEN` - Your Discord bot token
 - `SUPPORT_ROLE_ID` - Your support role ID
 - `TICKET_CATEGORY_ID` - Your ticket category ID
@@ -96,31 +88,38 @@ Render will:
 1. Clone your repository
 2. Install dependencies from `requirements.txt`
 3. Start the bot with `python ticket_bot.py`
+4. The bot will start a Flask server on port 10000 to satisfy Render's port requirement
+5. The Discord bot will connect to Discord independently
 
 ### 6. Monitor Deployment
 
 - Watch the deployment logs in the Render dashboard
 - Check for any errors during build or startup
 - The bot should connect to Discord once deployment is complete
+- The Flask server will run on port 10000 (health check endpoints: `/`, `/health`, `/ping`)
 
-## Render-Specific Configuration
+## How It Works
 
-The bot is configured to detect Render's environment automatically:
-- Data directory: `/opt/render/project/data_files`
-- Environment detection: Checks for `RENDER` or `RENDER_SERVICE_ID` environment variables
+The bot now includes a lightweight Flask server that:
+- Runs on port 10000 (configurable via PORT env var)
+- Provides health check endpoints for Render
+- Runs in a separate thread from the Discord bot
+- **Does not interfere with Discord bot functionality**
+
+The Discord bot connects to Discord's gateway as usual, while the Flask server keeps the Render Web Service alive.
 
 ## Free Tier Limitations
 
-Render's free tier has some limitations:
-- **Sleeps after 15 minutes of inactivity**: The bot will go to sleep if no requests are made
+Render's free tier Web Service has some limitations:
+- **Sleeps after 15 minutes of inactivity**: The service will go to sleep if no HTTP requests are made
 - **Cold starts**: Takes ~30 seconds to wake up from sleep
 - **512MB RAM**: Limited memory for the bot
 - **512MB disk space**: Limited storage
 
-**For a Discord bot, the free tier may not be ideal** because:
-- Discord bots need to stay connected 24/7
-- The bot will go to sleep and disconnect from Discord
-- When it wakes up, it may miss events while sleeping
+**Keep-Alive Solution:**
+To prevent the bot from sleeping, you can:
+1. Set up an external cron job (e.g., UptimeRobot, cron-job.org) to ping `/ping` endpoint every 5-10 minutes
+2. Use a paid Render tier ($7/month) for 24/7 uptime without sleep
 
 ## Recommended: Paid Tier
 
@@ -131,18 +130,6 @@ For reliable Discord bot hosting, use the **Standard tier ($7/month)**:
 - 24/7 uptime
 - Better performance
 
-## Alternative: Use Render's Background Workers
-
-If you want to use the free tier, you can use **Background Workers** instead of Web Services:
-
-1. Create a **Background Worker** (not Web Service)
-2. Use the same configuration
-3. Background Workers don't sleep on the free tier
-
-However, Background Workers on free tier still have:
-- Limited CPU
-- May be deprioritized during high load
-
 ## Monitoring
 
 After deployment:
@@ -150,6 +137,7 @@ After deployment:
 1. **Logs**: View real-time logs in the Render dashboard
 2. **Metrics**: Monitor CPU, memory, and disk usage
 3. **Events**: View deployment events and health checks
+4. **Health Checks**: Visit `https://your-service-url.onrender.com/health` to check bot status
 
 ## Troubleshooting
 
@@ -160,11 +148,13 @@ Check the logs for:
 - Firebase connection errors
 - Discord token errors
 - Python import errors
+- Port binding errors
 
-### Bot Disconnecting
+### Bot Disconnecting (Sleeping)
 
 If the bot disconnects frequently:
-- Upgrade to paid tier (free tier sleeps)
+- Set up a keep-alive ping to `/ping` endpoint every 5-10 minutes
+- Upgrade to paid tier ($7/month) for no sleep timer
 - Check logs for connection errors
 - Verify Discord token is valid
 
@@ -179,6 +169,12 @@ If the bot disconnects frequently:
 - Verify Firebase credentials are correct
 - Check that Firebase project is active
 - Ensure private key has proper formatting with newlines
+
+### Port Binding Issues
+
+- Ensure `PORT` environment variable is set to `10000`
+- Check that Flask server is starting successfully
+- Verify render.yaml has correct configuration
 
 ## Updating the Bot
 
@@ -196,15 +192,16 @@ For Render-specific issues:
 - [Render Community](https://community.render.com)
 - [Render Status](https://status.render.com)
 
-## Comparison: Railway vs Render
+## Comparison: Free vs Paid
 
-| Feature | Railway | Render Free | Render Paid |
-|---------|---------|-------------|-------------|
-| Free Tier | Yes | Yes | No |
-| Sleep Timer | No | Yes (15 min) | No |
-| Uptime | 24/7 | Intermittent | 24/7 |
-| RAM | 512MB | 512MB | 512MB-2GB |
-| Price | $5/mo | Free | $7/mo |
-| Discord Bot Support | Excellent | Poor | Excellent |
+| Feature | Free Tier | Paid Tier ($7/mo) |
+|---------|-----------|-------------------|
+| Price | Free | $7/month |
+| Sleep Timer | Yes (15 min) | No |
+| Uptime | Intermittent | 24/7 |
+| RAM | 512MB | 512MB-2GB |
+| Disk Space | 512MB | 10GB |
+| Discord Bot | Needs keep-alive | Perfect |
+| Keep-Alive Required | Yes | No |
 
-**Recommendation**: Use Railway (already configured) or Render Paid tier for reliable Discord bot hosting.
+**Recommendation**: Use paid tier ($7/month) for reliable 24/7 Discord bot hosting, or set up external keep-alive pings for free tier.

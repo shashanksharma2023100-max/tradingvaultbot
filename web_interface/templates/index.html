@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Trading Vault{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="bi bi-speedometer2"></i> Dashboard</h1>
+    <span class="text-muted" id="current-time"></span>
+</div>
+
+<div class="row" id="stats-container">
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-value" id="giveaway-count">-</div>
+            <div class="stat-label">Active Giveaways</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-value" id="vouch-count">-</div>
+            <div class="stat-label">Total Vouches</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-value" id="firebase-status">
+                <i class="bi bi-circle-fill text-success"></i>
+            </div>
+            <div class="stat-label">Firebase Status</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-value" id="bot-status">
+                <i class="bi bi-circle-fill text-success"></i>
+            </div>
+            <div class="stat-label">Bot Status</div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-activity"></i> Quick Actions
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/giveaways" class="btn btn-primary">
+                        <i class="bi bi-gift"></i> Manage Giveaways
+                    </a>
+                    <a href="/config" class="btn btn-primary">
+                        <i class="bi bi-gear"></i> Configure Bot
+                    </a>
+                    <a href="/vouches" class="btn btn-primary">
+                        <i class="bi bi-shield-check"></i> View Vouches
+                    </a>
+                    <a href="/invites" class="btn btn-primary">
+                        <i class="bi bi-people"></i> View Invites
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> System Information
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <strong>Bot Name:</strong> Trading Vault Manager
+                    </li>
+                    <li class="mb-2">
+                        <strong>Framework:</strong> discord.py 2.x
+                    </li>
+                    <li class="mb-2">
+                        <strong>Database:</strong> Firebase Firestore
+                    </li>
+                    <li class="mb-2">
+                        <strong>Hosting:</strong> Render
+                    </li>
+                    <li class="mb-2">
+                        <strong>Last Updated:</strong> <span id="last-update">-</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Update time
+    function updateTime() {
+        const now = new Date();
+        document.getElementById('current-time').textContent = now.toLocaleString();
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+    
+    // Load stats
+    async function loadStats() {
+        try {
+            const response = await axios.get('/dashboard/api/status');
+            const data = response.data;
+            
+            document.getElementById('giveaway-count').textContent = data.giveaways;
+            document.getElementById('vouch-count').textContent = data.vouches;
+            document.getElementById('last-update').textContent = new Date(data.timestamp).toLocaleString();
+            
+            // Update Firebase status
+            const firebaseStatus = document.getElementById('firebase-status');
+            if (data.firebase === 'connected') {
+                firebaseStatus.innerHTML = '<i class="bi bi-circle-fill text-success"></i>';
+            } else {
+                firebaseStatus.innerHTML = '<i class="bi bi-circle-fill text-danger"></i>';
+            }
+            
+            // Update bot status
+            const botStatus = document.getElementById('bot-status');
+            if (data.status === 'running') {
+                botStatus.innerHTML = '<i class="bi bi-circle-fill text-success"></i>';
+            } else {
+                botStatus.innerHTML = '<i class="bi bi-circle-fill text-danger"></i>';
+            }
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    }
+    
+    loadStats();
+    setInterval(loadStats, 30000); // Refresh every 30 seconds
+</script>
+{% endblock %}

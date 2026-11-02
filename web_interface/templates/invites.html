@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Invites - Trading Vault{% endblock %}
+
+{% block content %}
+<h1><i class="bi bi-people"></i> Invite Tracker</h1>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <i class="bi bi-list"></i> Invite Data
+    </div>
+    <div class="card-body">
+        <div id="invites-loading" class="loading">
+            <i class="bi bi-arrow-repeat"></i>
+            <p class="mt-3">Loading invite data...</p>
+        </div>
+        <div id="invites-container" style="display: none;">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Inviter ID</th>
+                            <th>Invite Code</th>
+                            <th>Total Invites</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invites-table">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div id="no-invites" style="display: none;" class="text-center py-5">
+            <i class="bi bi-people" style="font-size: 3rem; color: var(--secondary-color);"></i>
+            <p class="mt-3 text-muted">No invite data found</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadInvites() {
+        try {
+            const response = await axios.get('/dashboard/api/invites');
+            const invites = response.data;
+            
+            document.getElementById('invites-loading').style.display = 'none';
+            
+            if (Object.keys(invites).length === 0) {
+                document.getElementById('no-invites').style.display = 'block';
+                return;
+            }
+            
+            document.getElementById('invites-container').style.display = 'block';
+            const tbody = document.getElementById('invites-table');
+            tbody.innerHTML = '';
+            
+            for (const [userId, data] of Object.entries(invites)) {
+                const totalInvites = data.total_invites || 0;
+                const inviterId = data.inviter_id || 'N/A';
+                const inviteCode = data.invite_code || 'N/A';
+                
+                tbody.innerHTML += `
+                    <tr>
+                        <td><code>${userId}</code></td>
+                        <td><code>${inviterId}</code></td>
+                        <td>${inviteCode}</td>
+                        <td>${totalInvites}</td>
+                    </tr>
+                `;
+            }
+        } catch (error) {
+            console.error('Error loading invites:', error);
+            document.getElementById('invites-loading').innerHTML = '<p class="text-danger">Error loading invite data</p>';
+        }
+    }
+    
+    loadInvites();
+</script>
+{% endblock %}

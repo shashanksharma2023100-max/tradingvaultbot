@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Tickets - Trading Vault{% endblock %}
+
+{% block content %}
+<h1><i class="bi bi-ticket-detailed"></i> Tickets</h1>
+
+<div class="alert alert-info mt-4">
+    <i class="bi bi-info-circle"></i>
+    <strong>Note:</strong> Ticket management is done through Discord. Use the bot commands in your server to create, close, and manage tickets.
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-list-check"></i> Ticket Information
+            </div>
+            <div class="card-body">
+                <h5>How to use tickets:</h5>
+                <ul>
+                    <li>Use <code>/ticketpanel</code> to create the ticket panel in your server</li>
+                    <li>Use <code>/purchasepanel</code> to create the purchase panel</li>
+                    <li>Users can click buttons to create tickets</li>
+                    <li>Staff can use ticket controls to close, claim, and manage tickets</li>
+                </ul>
+                
+                <h5 class="mt-4">Ticket Types:</h5>
+                <ul>
+                    <li><strong>General Support:</strong> For general help and support</li>
+                    <li><strong>Account Issue:</strong> For account-related problems</li>
+                    <li><strong>Purchase:</strong> For buying items (capes, accounts, nitro, etc.)</li>
+                </ul>
+                
+                <h5 class="mt-4">Ticket Features:</h5>
+                <ul>
+                    <li>Auto-close confirmation dialog</li>
+                    <li>Reopen closed tickets</li>
+                    <li>User DM notifications</li>
+                    <li>Transcript logging</li>
+                    <li>Priority system (Low, Medium, High)</li>
+                    <li>Staff claiming system</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
