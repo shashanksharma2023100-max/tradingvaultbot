@@ -31,6 +31,7 @@ import io
 import asyncio
 import sys
 import os
+import threading
 from utilities.logger import bot_logger
 
 # Add current directory to Python path for imports
@@ -2137,4 +2138,36 @@ async def on_guild_join(guild):
 
 
 if __name__ == "__main__":
+    import threading
+    from flask import Flask
+    
+    # Create a simple Flask app for Render port requirement
+    app = Flask(__name__)
+    
+    @app.route('/')
+    def home():
+        return {"status": "Bot is running", "service": "Discord Bot", "message": "Use /health for health check"}
+    
+    @app.route('/health')
+    def health():
+        return {"status": "healthy", "bot_connected": bot.is_ready()}
+    
+    @app.route('/ping')
+    def ping():
+        """Endpoint for keep-alive pings to prevent sleep"""
+        return {"status": "pong", "timestamp": datetime.now(timezone.utc).isoformat()}
+    
+    # Start Flask server in a separate thread
+    port = int(os.environ.get('PORT', 10000))
+    
+    def run_flask():
+        app.run(host='0.0.0.0', port=port, use_reloader=False)
+    
+    # Start Flask thread
+    flask_thread = threading.Thread(target=run_flask, daemon=True)
+    flask_thread.start()
+    
+    print(f"Flask server started on port {port}")
+    
+    # Run Discord bot
     bot.run(TOKEN)
