@@ -240,9 +240,6 @@ async def create_giveaway(interaction: discord.Interaction, prize: str, winners_
     
     if required_invites_int > 0:
         desc += f"\n**Requirement:** {required_invites_int} invites (accounts >10 days old)"
-        desc += f"\n**Type:** 🔒 Invite-Based Giveaway"
-    else:
-        desc += f"\n**Type:** 🎉 Regular Giveaway"
 
     embed = create_embed(
         title="🎉 GIVEAWAY TIME! 🎉",
@@ -314,7 +311,7 @@ async def enter_giveaway(interaction: discord.Interaction, giveaway_id: str):
 
     giveaway = GIVEAWAYS[giveaway_id]
 
-    if giveaway["ended"]:
+    if giveaway.get("ended", False):
         await interaction.response.send_message("This giveaway has already ended.", ephemeral=True)
         return
 
@@ -325,7 +322,7 @@ async def enter_giveaway(interaction: discord.Interaction, giveaway_id: str):
         await interaction.response.send_message("This giveaway has ended.", ephemeral=True)
         return
 
-    if interaction.user.id in giveaway["participants"]:
+    if interaction.user.id in giveaway.get("participants", []):
         await interaction.response.send_message("You have already entered this giveaway!", ephemeral=True)
         return
 
@@ -342,7 +339,10 @@ async def enter_giveaway(interaction: discord.Interaction, giveaway_id: str):
             )
             return
 
+    if "participants" not in giveaway:
+        giveaway["participants"] = []
     giveaway["participants"].append(interaction.user.id)
+    
     # Store participant name for display
     if "participant_names" not in giveaway:
         giveaway["participant_names"] = {}
@@ -350,13 +350,24 @@ async def enter_giveaway(interaction: discord.Interaction, giveaway_id: str):
     
     # Track if requirement is met
     if required_invites > 0:
+        if "requirement_met" not in giveaway:
+            giveaway["requirement_met"] = {}
         valid_invites, _ = await get_valid_invite_count(interaction.user.id, interaction.guild)
         giveaway["requirement_met"][str(interaction.user.id)] = valid_invites >= required_invites
     
     await save_giveaway(giveaway_id, giveaway)
 
     # Update the embed
-    channel = interaction.guild.get_channel(giveaway["channel"])
+    channel_id = giveaway.get("channel") or giveaway.get("channel_id")
+    if not channel_id:
+        await interaction.response.send_message("✅ You have entered the giveaway!", ephemeral=True)
+        return
+    
+    channel = interaction.guild.get_channel(channel_id)
+    if not channel:
+        await interaction.response.send_message("✅ You have entered the giveaway!", ephemeral=True)
+        return
+    
     message = await channel.fetch_message(giveaway["message_id"])
     
     embed = message.embeds[0]
@@ -378,13 +389,14 @@ async def show_participants(interaction: discord.Interaction, giveaway_id: str):
 
     giveaway = GIVEAWAYS[giveaway_id]
     
-    if not giveaway["participants"]:
+    participants = giveaway.get("participants", [])
+    if not participants:
         await interaction.response.send_message("No participants yet in this giveaway!", ephemeral=True)
         return
     
     # Get participant names from stored data or fallback to mentions
     participant_names = []
-    for participant_id in giveaway["participants"]:
+    for participant_id in participants:
         if "participant_names" in giveaway and str(participant_id) in giveaway["participant_names"]:
             participant_names.append(f"• {giveaway['participant_names'][str(participant_id)]}")
         else:
@@ -392,13 +404,13 @@ async def show_participants(interaction: discord.Interaction, giveaway_id: str):
             participant_names.append(f"• <@{participant_id}>")
     
     # Create embed with participants list
-    description = f"**Total Participants:** {len(giveaway['participants'])}\n\n"
+    description = f"**Total Participants:** {len(participants)}\n\n"
     description += "\n".join(participant_names)
     
     # Add requirement info if applicable
     if giveaway.get("required_invites", 0) > 0:
-        eligible_count = len([p for p in giveaway["participants"] if giveaway.get("requirement_met", {}).get(str(p), False)])
-        description += f"\n\n**Eligible Participants:** {eligible_count}/{len(giveaway['participants'])}"
+        eligible_count = len([p for p in participants if giveaway.get("requirement_met", {}).get(str(p), False)])
+        description += f"\n\n**Eligible Participants:** {eligible_count}/{len(participants)}"
     
     embed = create_embed(
         title=f"👥 Participants - {giveaway['prize']}",
@@ -419,29 +431,37 @@ async def end_giveaway_logic(giveaway_id: str, bot):
     giveaway["ended"] = True
     await save_giveaway(giveaway_id, giveaway)
 
-    channel = bot.get_channel(giveaway["channel"])
+    channel_id = giveaway.get("channel") or giveaway.get("channel_id")
+    if not channel_id:
+        return
+    
+    channel = bot.get_channel(channel_id)
     if not channel:
         return
 
-    message = await channel.fetch_message(giveaway["message_id"])
+    message_id = giveaway.get("message_id")
+    if not message_id:
+        return
+    
+    message = await channel.fetch_message(message_id)
     
     # Filter participants based on invite requirement
     required_invites = giveaway.get("required_invites", 0)
     eligible_participants = []
+    participants = giveaway.get("participants", [])
     
     if required_invites > 0:
         # Only include participants who meet the invite requirement
-        for participant_id in giveaway["participants"]:
+        if "requirement_met" not in giveaway:
+            giveaway["requirement_met"] = {}
+        
+        for participant_id in participants:
             valid_invites, _ = await get_valid_invite_count(participant_id, channel.guild)
             if valid_invites >= required_invites:
                 eligible_participants.append(participant_id)
-        
-        # Update requirement_met for all participants
-        for participant_id in giveaway["participants"]:
-            valid_invites, _ = await get_valid_invite_count(participant_id, channel.guild)
             giveaway["requirement_met"][str(participant_id)] = valid_invites >= required_invites
     else:
-        eligible_participants = giveaway["participants"]
+        eligible_participants = participants
     
     await save_giveaway(giveaway_id, giveaway)
     
@@ -495,7 +515,7 @@ async def check_giveaways(bot):
     to_end = []
 
     for giveaway_id, giveaway in GIVEAWAYS.items():
-        if not giveaway["ended"]:
+        if not giveaway.get("ended", False):
             # Parse end_time from ISO string
             end_time = datetime.fromisoformat(giveaway["end_time"])
             if current_time > end_time:
@@ -512,12 +532,28 @@ async def check_pending_giveaways(bot):
     for giveaway_id, giveaway in GIVEAWAYS.items():
         if giveaway.get("pending_post", False) and not giveaway.get("message_id"):
             to_post.append(giveaway_id)
+            print(f"Found pending giveaway: {giveaway_id}")
+    
+    if not to_post:
+        return
+    
+    print(f"Processing {len(to_post)} pending giveaways")
     
     for giveaway_id in to_post:
         giveaway = GIVEAWAYS[giveaway_id]
         target_channel_id = giveaway.get("channel_id")
         
+        print(f"Giveaway {giveaway_id} target channel: {target_channel_id}")
+        
         if not target_channel_id:
+            print(f"No channel_id for giveaway {giveaway_id}")
+            continue
+        
+        # Convert to int if it's a string
+        try:
+            target_channel_id = int(target_channel_id)
+        except (ValueError, TypeError):
+            print(f"Invalid channel_id for giveaway {giveaway_id}: {target_channel_id}")
             continue
         
         channel = bot.get_channel(target_channel_id)
@@ -525,15 +561,15 @@ async def check_pending_giveaways(bot):
             print(f"Could not find channel {target_channel_id} for giveaway {giveaway_id}")
             continue
         
+        print(f"Found channel {channel.name} (ID: {channel.id})")
+        
         # Build description
-        desc = f"**Prize:** {giveaway['prize']}\n**Winners:** {giveaway['winners_count']}\n**Ends:** <t:{int(datetime.fromisoformat(giveaway['end_time']).timestamp())}:R>\n**Hosted by:** Dashboard"
+        winners_count = giveaway.get("winners_count", 1)
+        desc = f"**Prize:** {giveaway['prize']}\n**Winners:** {winners_count}\n**Ends:** <t:{int(datetime.fromisoformat(giveaway['end_time']).timestamp())}:R>\n**Hosted by:** Dashboard"
         
         required_invites = giveaway.get("required_invites", 0)
         if required_invites > 0:
             desc += f"\n**Requirement:** {required_invites} invites (accounts >10 days old)"
-            desc += f"\n**Type:** 🔒 Invite-Based Giveaway"
-        else:
-            desc += f"\n**Type:** 🎉 Regular Giveaway"
         
         embed = create_embed(
             title="🎉 GIVEAWAY TIME! 🎉",
@@ -543,6 +579,7 @@ async def check_pending_giveaways(bot):
             show_banner=GIVEAWAY_ALWAYS_SHOW_BANNER,
             fields=[
                 ("Giveaway ID", f"`{giveaway_id}`", True),
+                ("Winners", str(winners_count), True),
                 ("Participants", "0", True),
                 ("Status", "🟢 Active", True)
             ]
@@ -560,7 +597,7 @@ async def check_pending_giveaways(bot):
         giveaway["message_id"] = message.id
         giveaway["pending_post"] = False
         await save_giveaway(giveaway_id, giveaway)
-        print(f"Posted giveaway {giveaway_id} to channel {target_channel_id}")
+        print(f"✅ Posted giveaway {giveaway_id} to channel {target_channel_id}")
 
 
 # Helper functions for commands
@@ -647,19 +684,20 @@ async def listgiveaways_command(interaction: discord.Interaction):
     ended_giveaways = []
     
     for giveaway_id, giveaway in GIVEAWAYS.items():
-        status = "🟢 Active" if not giveaway["ended"] else "🔴 Ended"
+        is_ended = giveaway.get("ended", False)
+        status = "🟢 Active" if not is_ended else "🔴 Ended"
         end_time = datetime.fromisoformat(giveaway["end_time"])
-        time_remaining = f"<t:{int(end_time.timestamp())}:R>" if not giveaway["ended"] else "Ended"
+        time_remaining = f"<t:{int(end_time.timestamp())}:R>" if not is_ended else "Ended"
         
         giveaway_info = (
             f"**ID:** `{giveaway_id}`\n"
             f"**Prize:** {giveaway['prize']}\n"
             f"**Status:** {status}\n"
             f"**Ends:** {time_remaining}\n"
-            f"**Participants:** {len(giveaway['participants'])}\n"
+            f"**Participants:** {len(giveaway.get('participants', []))}\n"
         )
         
-        if not giveaway["ended"]:
+        if not is_ended:
             active_giveaways.append(giveaway_info)
         else:
             ended_giveaways.append(giveaway_info)

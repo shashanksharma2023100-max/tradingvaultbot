@@ -77,7 +77,7 @@ from core_systems.store_system import post_price_list, setstorechannel_command, 
 # Import community systems
 from community_systems.rating_system import RatingView
 from community_systems.vouch_system import load_vouches, save_vouches, handle_vouch_channel_message, get_vouch_info, get_leaderboard, setticketmessage_command, viewticketmessages_command, vouch_button_handler, makevouch_command
-from community_systems.giveaway_system import giveaway_command, invitegiveaway_command, endgiveaway_command, reroll_command, check_giveaways, listgiveaways_command, check_pending_giveaways
+from community_systems.giveaway_system import giveaway_command, invitegiveaway_command, endgiveaway_command, reroll_command, check_giveaways, listgiveaways_command, check_pending_giveaways, InviteGiveawayModal
 from community_systems.invite_tracker import track_invites, check_invite_join, check_invite_leave, invitestats_command, inviteleaderboard_command, whoinvited_command, setinvitechannel_command, invitehistory_command, setinvitemilestone_command, post_leaderboard_command, update_leaderboards, load_leaderboard_messages
 from community_systems.welcomer_system import send_welcome, send_goodbye, setwelcomemessage_command, setwelcomerchannel_command, togglewelcome_command, setgoodbyemessage_command, setgoodbyechannel_command, togglegoodbye_command, welcomeconfig_command, togglestyledwelcome_command, setwelcomeimage_command, setthumbnailimage_command, setwelcometitle_command, setwelcomecolor_command, setwelcomefooter_command
 from community_systems.auto_chat import (
@@ -259,36 +259,6 @@ async def purchasepanel(interaction: discord.Interaction):
 
     await interaction.channel.send(embed=embed, view=PurchaseView())
     await interaction.response.send_message("Purchase panel posted successfully.", ephemeral=True)
-
-
-@bot.tree.command(name="sync", description="Sync bot commands with Discord (admin only)")
-@app_commands.default_permissions(administrator=True)
-async def sync(interaction: discord.Interaction):
-    """Force sync bot commands"""
-    # Defer the response since sync can take time
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        if SYNC_GUILD_ID:
-            synced = await bot.tree.sync(guild=discord.Object(SYNC_GUILD_ID))
-        else:
-            synced = await bot.tree.sync()
-        embed = create_embed(
-            title="✅ Commands Synced",
-            description=f"Successfully synced {len(synced)} commands",
-            color=discord.Color.green()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-    except Exception as e:
-        try:
-            embed = create_embed(
-                title="❌ Sync Failed",
-                description=f"Error syncing commands: {str(e)}",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        except:
-            await interaction.followup.send(f"Sync failed: {str(e)}", ephemeral=True)
 
 
 @bot.tree.command(name="clearglobal", description="Clear all global commands to fix duplicates (admin only)")
@@ -1123,7 +1093,8 @@ async def invitegiveaway(interaction: discord.Interaction):
     if not ENABLE_GIVEAWAYS:
         await interaction.response.send_message("Giveaway system is disabled.", ephemeral=True)
         return
-    await invitegiveaway_command(interaction)
+    modal = InviteGiveawayModal()
+    await interaction.response.send_modal(modal)
 
 
 @bot.tree.command(name="synccommands", description="Force sync all commands to Discord (admin only)")

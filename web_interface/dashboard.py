@@ -157,6 +157,14 @@ def api_giveaways():
             data = request.json
             giveaway_id = data.get('id') or str(int(datetime.now().timestamp()))
             
+            # Ensure required fields are set
+            if 'ended' not in data:
+                data['ended'] = False
+            if 'participants' not in data:
+                data['participants'] = []
+            if 'winners_count' not in data:
+                data['winners_count'] = data.get('winners', 1)
+            
             # If channel_id is provided, mark for pending post
             channel_id = data.get('channel_id')
             if channel_id:
