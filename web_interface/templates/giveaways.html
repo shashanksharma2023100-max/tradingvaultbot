@@ -75,6 +75,11 @@
                         <label class="form-label">End Time</label>
                         <input type="datetime-local" class="form-control" id="giveawayEndTime" required>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label">Post in Channel (Channel ID)</label>
+                        <input type="text" class="form-control" id="giveawayChannel" placeholder="e.g., 123456789012345678">
+                        <small class="text-muted">Leave empty to post in current channel when created via Discord</small>
+                    </div>
                 </form>
             </div>
             <div class="modal-footer">
@@ -115,6 +120,11 @@
                     <div class="mb-3">
                         <label class="form-label">End Time</label>
                         <input type="datetime-local" class="form-control" id="inviteGiveawayEndTime" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Post in Channel (Channel ID)</label>
+                        <input type="text" class="form-control" id="inviteGiveawayChannel" placeholder="e.g., 123456789012345678">
+                        <small class="text-muted">Leave empty to post in current channel when created via Discord</small>
                     </div>
                 </form>
             </div>
@@ -178,6 +188,7 @@
         const description = document.getElementById('giveawayDescription').value;
         const winners = parseInt(document.getElementById('giveawayWinners').value);
         const endTime = document.getElementById('giveawayEndTime').value;
+        const channelId = document.getElementById('giveawayChannel').value;
         
         if (!prize || !endTime) {
             alert('Please fill in all required fields');
@@ -193,7 +204,8 @@
                 active: true,
                 participants: [],
                 required_invites: 0,
-                giveaway_type: 'regular'
+                giveaway_type: 'regular',
+                channel_id: channelId || null
             });
             
             if (response.data.status === 'success') {
@@ -214,6 +226,7 @@
         const winners = parseInt(document.getElementById('inviteGiveawayWinners').value);
         const requiredInvites = parseInt(document.getElementById('inviteGiveawayRequiredInvites').value);
         const endTime = document.getElementById('inviteGiveawayEndTime').value;
+        const channelId = document.getElementById('inviteGiveawayChannel').value;
         
         if (!prize || !endTime || !requiredInvites) {
             alert('Please fill in all required fields');
@@ -229,7 +242,8 @@
                 active: true,
                 participants: [],
                 required_invites: requiredInvites,
-                giveaway_type: 'invite-based'
+                giveaway_type: 'invite-based',
+                channel_id: channelId || null
             });
             
             if (response.data.status === 'success') {

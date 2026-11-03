@@ -505,6 +505,64 @@ async def check_giveaways(bot):
         await end_giveaway_logic(giveaway_id, bot)
 
 
+async def check_pending_giveaways(bot):
+    """Check for pending giveaways from dashboard and post them"""
+    to_post = []
+    
+    for giveaway_id, giveaway in GIVEAWAYS.items():
+        if giveaway.get("pending_post", False) and not giveaway.get("message_id"):
+            to_post.append(giveaway_id)
+    
+    for giveaway_id in to_post:
+        giveaway = GIVEAWAYS[giveaway_id]
+        target_channel_id = giveaway.get("channel_id")
+        
+        if not target_channel_id:
+            continue
+        
+        channel = bot.get_channel(target_channel_id)
+        if not channel:
+            print(f"Could not find channel {target_channel_id} for giveaway {giveaway_id}")
+            continue
+        
+        # Build description
+        desc = f"**Prize:** {giveaway['prize']}\n**Winners:** {giveaway['winners_count']}\n**Ends:** <t:{int(datetime.fromisoformat(giveaway['end_time']).timestamp())}:R>\n**Hosted by:** Dashboard"
+        
+        required_invites = giveaway.get("required_invites", 0)
+        if required_invites > 0:
+            desc += f"\n**Requirement:** {required_invites} invites (accounts >10 days old)"
+            desc += f"\n**Type:** 🔒 Invite-Based Giveaway"
+        else:
+            desc += f"\n**Type:** 🎉 Regular Giveaway"
+        
+        embed = create_embed(
+            title="🎉 GIVEAWAY TIME! 🎉",
+            description=desc,
+            color=discord.Color.from_rgb(0, 255, 255),
+            message_type="general",
+            show_banner=GIVEAWAY_ALWAYS_SHOW_BANNER,
+            fields=[
+                ("Giveaway ID", f"`{giveaway_id}`", True),
+                ("Participants", "0", True),
+                ("Status", "🟢 Active", True)
+            ]
+        )
+        
+        if giveaway.get("description"):
+            embed.add_field(name="Description", value=giveaway['description'], inline=False)
+        
+        if GIVEAWAY_BANNER_URL:
+            embed.set_image(url=GIVEAWAY_BANNER_URL)
+        
+        view = GiveawayView(giveaway_id)
+        message = await channel.send(embed=embed, view=view)
+        
+        giveaway["message_id"] = message.id
+        giveaway["pending_post"] = False
+        await save_giveaway(giveaway_id, giveaway)
+        print(f"Posted giveaway {giveaway_id} to channel {target_channel_id}")
+
+
 # Helper functions for commands
 async def giveaway_command(interaction: discord.Interaction):
     """Create a regular giveaway (no invite requirement)"""

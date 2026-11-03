@@ -156,8 +156,17 @@ def api_giveaways():
         try:
             data = request.json
             giveaway_id = data.get('id') or str(int(datetime.now().timestamp()))
+            
+            # If channel_id is provided, mark for pending post
+            channel_id = data.get('channel_id')
+            if channel_id:
+                data['pending_post'] = True
+                data['channel_id'] = int(channel_id)
+            
             success = run_async(set_giveaway(giveaway_id, data))
             if success:
+                if channel_id:
+                    return jsonify({"status": "success", "id": giveaway_id, "message": "Giveaway will be posted to the specified channel by the bot"})
                 return jsonify({"status": "success", "id": giveaway_id})
             return jsonify({"status": "error"}), 500
         except Exception as e:
