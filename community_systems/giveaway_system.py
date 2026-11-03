@@ -105,7 +105,57 @@ class GiveawayModal(discord.ui.Modal, title="Create Giveaway"):
             self.prize.value,
             self.winners_count.value,
             self.duration.value,
-            self.description.value
+            self.description.value,
+            "0"  # Regular giveaway has no invite requirement
+        )
+
+
+class InviteGiveawayModal(discord.ui.Modal, title="Create Invite-Based Giveaway"):
+    prize = discord.ui.TextInput(
+        label="Prize",
+        placeholder="What are you giving away?",
+        max_length=100,
+        required=True
+    )
+
+    winners_count = discord.ui.TextInput(
+        label="Number of Winners",
+        placeholder="e.g., 1",
+        max_length=5,
+        required=True
+    )
+
+    duration = discord.ui.TextInput(
+        label="Duration (in minutes)",
+        placeholder="e.g., 60 for 1 hour",
+        max_length=10,
+        required=True
+    )
+
+    required_invites = discord.ui.TextInput(
+        label="Required Invites",
+        placeholder="e.g., 5",
+        max_length=5,
+        required=True
+    )
+
+    description = discord.ui.TextInput(
+        label="Description (optional)",
+        style=discord.TextStyle.long,
+        placeholder="Additional details about the giveaway...",
+        max_length=500,
+        required=False
+    )
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer()
+        await create_giveaway(
+            interaction,
+            self.prize.value,
+            self.winners_count.value,
+            self.duration.value,
+            self.description.value,
+            self.required_invites.value
         )
 
 
@@ -138,13 +188,14 @@ class GiveawayView(discord.ui.View):
         await show_participants(interaction, self.giveaway_id)
 
 
-async def create_giveaway(interaction: discord.Interaction, prize: str, winners_count: str, duration: str, description: str = None):
+async def create_giveaway(interaction: discord.Interaction, prize: str, winners_count: str, duration: str, description: str = None, required_invites: str = "0"):
     """Create a new giveaway"""
     try:
         winners_count = int(winners_count)
         duration_minutes = int(duration)
+        required_invites_int = int(required_invites) if required_invites else 0
     except ValueError:
-        await interaction.followup.send("Invalid winners count or duration. Please use numbers.", ephemeral=True)
+        await interaction.followup.send("Invalid winners count, duration, or required invites. Please use numbers.", ephemeral=True)
         return
 
     if winners_count < 1:
@@ -155,8 +206,15 @@ async def create_giveaway(interaction: discord.Interaction, prize: str, winners_
         await interaction.followup.send("Duration must be at least 1 minute.", ephemeral=True)
         return
 
+    if required_invites_int < 0:
+        await interaction.followup.send("Required invites cannot be negative.", ephemeral=True)
+        return
+
     end_time = datetime.now(timezone.utc) + timedelta(minutes=duration_minutes)
     giveaway_id = generate_giveaway_id()
+
+    # Determine giveaway type
+    giveaway_type = "invite-based" if required_invites_int > 0 else "regular"
 
     GIVEAWAYS[giveaway_id] = {
         "giveaway_id": giveaway_id,
@@ -168,15 +226,27 @@ async def create_giveaway(interaction: discord.Interaction, prize: str, winners_
         "channel": interaction.channel.id,
         "participants": [],
         "message_id": None,
-        "ended": False
+        "ended": False,
+        "required_invites": required_invites_int,
+        "requirement_met": {},  # Track which participants meet the requirement
+        "giveaway_type": giveaway_type
     }
     
     # Save to Firebase
     await save_giveaway(giveaway_id, GIVEAWAYS[giveaway_id])
 
+    # Build description
+    desc = f"**Prize:** {prize}\n**Winners:** {winners_count}\n**Ends:** <t:{int(end_time.timestamp())}:R>\n**Hosted by:** {interaction.user.mention}"
+    
+    if required_invites_int > 0:
+        desc += f"\n**Requirement:** {required_invites_int} invites (accounts >10 days old)"
+        desc += f"\n**Type:** 🔒 Invite-Based Giveaway"
+    else:
+        desc += f"\n**Type:** 🎉 Regular Giveaway"
+
     embed = create_embed(
         title="🎉 GIVEAWAY TIME! 🎉",
-        description=f"**Prize:** {prize}\n**Winners:** {winners_count}\n**Ends:** <t:{int(end_time.timestamp())}:R>\n**Hosted by:** {interaction.user.mention}",
+        description=desc,
         color=discord.Color.from_rgb(0, 255, 255),  # Aqua #00FFFF
         message_type="general",
         show_banner=GIVEAWAY_ALWAYS_SHOW_BANNER,  # Use configurable banner setting
@@ -203,6 +273,39 @@ async def create_giveaway(interaction: discord.Interaction, prize: str, winners_
     await interaction.followup.send(f"Giveaway created successfully! Ends in {duration_minutes} minutes.", ephemeral=True)
 
 
+async def get_valid_invite_count(user_id: int, guild: discord.Guild) -> tuple[int, int]:
+    """
+    Get the count of valid invites (accounts >10 days old) and total invites
+    Returns: (valid_invites, total_invites)
+    """
+    try:
+        from firebase_client import get_invites
+        invites_data = await get_invites()
+        
+        user_id_str = str(user_id)
+        if user_id_str not in invites_data:
+            return 0, 0
+        
+        total_invites = invites_data[user_id_str].get("total_invites", 0)
+        
+        # Get list of invited users and check their account ages
+        invited_users = invites_data[user_id_str].get("invited_users", [])
+        valid_invites = 0
+        
+        for invited_user_id in invited_users:
+            member = guild.get_member(int(invited_user_id))
+            if member:
+                # Check if account is older than 10 days
+                account_age = datetime.now(timezone.utc) - member.created_at
+                if account_age.days >= 10:
+                    valid_invites += 1
+        
+        return valid_invites, total_invites
+    except Exception as e:
+        print(f"Error getting invite count: {e}")
+        return 0, 0
+
+
 async def enter_giveaway(interaction: discord.Interaction, giveaway_id: str):
     """Enter a giveaway"""
     if giveaway_id not in GIVEAWAYS:
@@ -226,11 +329,30 @@ async def enter_giveaway(interaction: discord.Interaction, giveaway_id: str):
         await interaction.response.send_message("You have already entered this giveaway!", ephemeral=True)
         return
 
+    # Check invite requirement if set
+    required_invites = giveaway.get("required_invites", 0)
+    if required_invites > 0:
+        valid_invites, total_invites = await get_valid_invite_count(interaction.user.id, interaction.guild)
+        
+        if valid_invites < required_invites:
+            await interaction.response.send_message(
+                f"You need at least {required_invites} valid invites (accounts >10 days old) to enter this giveaway. "
+                f"You currently have {valid_invites} valid invites (total: {total_invites}).",
+                ephemeral=True
+            )
+            return
+
     giveaway["participants"].append(interaction.user.id)
     # Store participant name for display
     if "participant_names" not in giveaway:
         giveaway["participant_names"] = {}
     giveaway["participant_names"][str(interaction.user.id)] = f"{interaction.user.name}#{interaction.user.discriminator}"
+    
+    # Track if requirement is met
+    if required_invites > 0:
+        valid_invites, _ = await get_valid_invite_count(interaction.user.id, interaction.guild)
+        giveaway["requirement_met"][str(interaction.user.id)] = valid_invites >= required_invites
+    
     await save_giveaway(giveaway_id, giveaway)
 
     # Update the embed
@@ -273,6 +395,11 @@ async def show_participants(interaction: discord.Interaction, giveaway_id: str):
     description = f"**Total Participants:** {len(giveaway['participants'])}\n\n"
     description += "\n".join(participant_names)
     
+    # Add requirement info if applicable
+    if giveaway.get("required_invites", 0) > 0:
+        eligible_count = len([p for p in giveaway["participants"] if giveaway.get("requirement_met", {}).get(str(p), False)])
+        description += f"\n\n**Eligible Participants:** {eligible_count}/{len(giveaway['participants'])}"
+    
     embed = create_embed(
         title=f"👥 Participants - {giveaway['prize']}",
         description=description,
@@ -298,13 +425,35 @@ async def end_giveaway_logic(giveaway_id: str, bot):
 
     message = await channel.fetch_message(giveaway["message_id"])
     
-    if not giveaway["participants"]:
+    # Filter participants based on invite requirement
+    required_invites = giveaway.get("required_invites", 0)
+    eligible_participants = []
+    
+    if required_invites > 0:
+        # Only include participants who meet the invite requirement
+        for participant_id in giveaway["participants"]:
+            valid_invites, _ = await get_valid_invite_count(participant_id, channel.guild)
+            if valid_invites >= required_invites:
+                eligible_participants.append(participant_id)
+        
+        # Update requirement_met for all participants
+        for participant_id in giveaway["participants"]:
+            valid_invites, _ = await get_valid_invite_count(participant_id, channel.guild)
+            giveaway["requirement_met"][str(participant_id)] = valid_invites >= required_invites
+    else:
+        eligible_participants = giveaway["participants"]
+    
+    await save_giveaway(giveaway_id, giveaway)
+    
+    if not eligible_participants:
         embed = create_embed(
             title="🎉 Giveaway Ended",
-            description=f"**Prize:** {giveaway['prize']}\n\nNo one entered the giveaway! 😢",
+            description=f"**Prize:** {giveaway['prize']}\n\nNo eligible participants met the requirements! 😢",
             color=discord.Color.red(),
             message_type="general"
         )
+        if required_invites > 0:
+            embed.add_field(name="Requirement", value=f"{required_invites} invites (accounts >10 days old)", inline=False)
         if GIVEAWAY_BANNER_URL:
             embed.set_image(url=GIVEAWAY_BANNER_URL)
         await message.edit(embed=embed, view=None)
@@ -313,16 +462,20 @@ async def end_giveaway_logic(giveaway_id: str, bot):
         del GIVEAWAYS[giveaway_id]
         return
 
-    # Pick winners
-    winners = random.sample(giveaway["participants"], min(giveaway["winners_count"], len(giveaway["participants"])))
+    # Pick winners from eligible participants
+    winners = random.sample(eligible_participants, min(giveaway["winners_count"], len(eligible_participants)))
     winner_mentions = [f"<@{winner_id}>" for winner_id in winners]
 
     embed = create_embed(
         title="🎉 Giveaway Ended",
-        description=f"**Prize:** {giveaway['prize']}\n**Winners:** {', '.join(winner_mentions)}\n**Total Participants:** {len(giveaway['participants'])}",
+        description=f"**Prize:** {giveaway['prize']}\n**Winners:** {', '.join(winner_mentions)}\n**Total Participants:** {len(giveaway['participants'])}\n**Eligible Participants:** {len(eligible_participants)}",
         color=discord.Color.green(),
         message_type="general"
     )
+    
+    if required_invites > 0:
+        embed.add_field(name="Requirement", value=f"{required_invites} invites (accounts >10 days old)", inline=False)
+    
     if GIVEAWAY_BANNER_URL:
         embed.set_image(url=GIVEAWAY_BANNER_URL)
 
@@ -332,6 +485,7 @@ async def end_giveaway_logic(giveaway_id: str, bot):
     # Store ended giveaway for reroll functionality
     giveaway["ended_at"] = datetime.now(timezone.utc).isoformat()
     giveaway["winners"] = winners
+    giveaway["eligible_participants"] = eligible_participants
     await save_giveaway(giveaway_id, giveaway)
 
 
@@ -353,8 +507,14 @@ async def check_giveaways(bot):
 
 # Helper functions for commands
 async def giveaway_command(interaction: discord.Interaction):
-    """Create a new giveaway"""
+    """Create a regular giveaway (no invite requirement)"""
     modal = GiveawayModal()
+    await interaction.response.send_modal(modal)
+
+
+async def invitegiveaway_command(interaction: discord.Interaction):
+    """Create an invite-based giveaway (requires invites)"""
+    modal = InviteGiveawayModal()
     await interaction.response.send_modal(modal)
 
 

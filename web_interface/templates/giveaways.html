@@ -5,9 +5,14 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1><i class="bi bi-gift"></i> Giveaways</h1>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createGiveawayModal">
-        <i class="bi bi-plus-circle"></i> Create Giveaway
-    </button>
+    <div>
+        <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#createGiveawayModal">
+            <i class="bi bi-plus-circle"></i> Regular Giveaway
+        </button>
+        <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#createInviteGiveawayModal">
+            <i class="bi bi-people"></i> Invite-Based Giveaway
+        </button>
+    </div>
 </div>
 
 <div class="card">
@@ -24,6 +29,7 @@
                 <table class="table table-hover">
                     <thead>
                         <tr>
+                            <th>Type</th>
                             <th>Prize</th>
                             <th>Participants</th>
                             <th>End Time</th>
@@ -43,12 +49,12 @@
     </div>
 </div>
 
-<!-- Create Giveaway Modal -->
+<!-- Create Regular Giveaway Modal -->
 <div class="modal fade" id="createGiveawayModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content" style="background-color: var(--bg-dark);">
             <div class="modal-header">
-                <h5 class="modal-title">Create Giveaway</h5>
+                <h5 class="modal-title">🎉 Create Regular Giveaway</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -66,7 +72,7 @@
                         <input type="number" class="form-control" id="giveawayWinners" value="1" min="1" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">End Time (ISO format)</label>
+                        <label class="form-label">End Time</label>
                         <input type="datetime-local" class="form-control" id="giveawayEndTime" required>
                     </div>
                 </form>
@@ -74,6 +80,47 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" onclick="createGiveaway()">Create</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Invite-Based Giveaway Modal -->
+<div class="modal fade" id="createInviteGiveawayModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content" style="background-color: var(--bg-dark);">
+            <div class="modal-header">
+                <h5 class="modal-title">🔒 Create Invite-Based Giveaway</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createInviteGiveawayForm">
+                    <div class="mb-3">
+                        <label class="form-label">Prize</label>
+                        <input type="text" class="form-control" id="inviteGiveawayPrize" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="inviteGiveawayDescription" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Winners</label>
+                        <input type="number" class="form-control" id="inviteGiveawayWinners" value="1" min="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Required Invites</label>
+                        <input type="number" class="form-control" id="inviteGiveawayRequiredInvites" value="5" min="1" required>
+                        <small class="text-muted">Only invites from accounts >10 days old will count</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">End Time</label>
+                        <input type="datetime-local" class="form-control" id="inviteGiveawayEndTime" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning" onclick="createInviteGiveaway()">Create</button>
             </div>
         </div>
     </div>
@@ -101,10 +148,14 @@
             for (const [id, giveaway] of Object.entries(giveaways)) {
                 const status = giveaway.active ? 'active' : 'inactive';
                 const endTime = new Date(giveaway.end_time).toLocaleString();
+                const type = giveaway.giveaway_type || 'regular';
+                const typeEmoji = type === 'invite-based' ? '🔒' : '🎉';
+                const requiredInvites = giveaway.required_invites || 0;
                 
                 tbody.innerHTML += `
                     <tr>
-                        <td>${giveaway.prize}</td>
+                        <td>${typeEmoji} ${type}</td>
+                        <td>${giveaway.prize}${requiredInvites > 0 ? ` <small class="text-muted">(${requiredInvites} invites)</small>` : ''}</td>
                         <td>${giveaway.participants ? giveaway.participants.length : 0}</td>
                         <td>${endTime}</td>
                         <td><span class="status-badge ${status}">${status}</span></td>
@@ -140,7 +191,9 @@
                 winners: winners,
                 end_time: new Date(endTime).toISOString(),
                 active: true,
-                participants: []
+                participants: [],
+                required_invites: 0,
+                giveaway_type: 'regular'
             });
             
             if (response.data.status === 'success') {
@@ -152,6 +205,42 @@
         } catch (error) {
             console.error('Error creating giveaway:', error);
             alert('Error creating giveaway');
+        }
+    }
+    
+    async function createInviteGiveaway() {
+        const prize = document.getElementById('inviteGiveawayPrize').value;
+        const description = document.getElementById('inviteGiveawayDescription').value;
+        const winners = parseInt(document.getElementById('inviteGiveawayWinners').value);
+        const requiredInvites = parseInt(document.getElementById('inviteGiveawayRequiredInvites').value);
+        const endTime = document.getElementById('inviteGiveawayEndTime').value;
+        
+        if (!prize || !endTime || !requiredInvites) {
+            alert('Please fill in all required fields');
+            return;
+        }
+        
+        try {
+            const response = await axios.post('/dashboard/api/giveaways', {
+                prize: prize,
+                description: description,
+                winners: winners,
+                end_time: new Date(endTime).toISOString(),
+                active: true,
+                participants: [],
+                required_invites: requiredInvites,
+                giveaway_type: 'invite-based'
+            });
+            
+            if (response.data.status === 'success') {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('createInviteGiveawayModal'));
+                if (modal) modal.hide();
+                document.getElementById('createInviteGiveawayForm').reset();
+                loadGiveaways();
+            }
+        } catch (error) {
+            console.error('Error creating invite giveaway:', error);
+            alert('Error creating invite giveaway');
         }
     }
     
