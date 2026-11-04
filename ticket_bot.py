@@ -87,6 +87,10 @@ from community_systems.auto_chat import (
     remove_auto_chat_message_command, list_auto_chat_messages_command,
     auto_chat_config_command, reset_auto_chat_messages_command
 )
+from community_systems.member_count import (
+    load_member_count_config, update_member_count_channel, member_count_updater,
+    toggle_member_count_command, set_member_count_channel_command, set_member_count_name_command
+)
 
 # Import utilities
 from utilities.utilities import (
@@ -143,6 +147,10 @@ class TicketBot(commands.Bot):
         if ENABLE_AUTO_CHAT:
             self.auto_chat_sender.start()
             bot_logger.info("Started auto-chat sender task")
+
+        # Start member count updater task
+        self.member_count_updater_task.start()
+        bot_logger.info("Started member count updater task")
 
         # Sync commands globally or to specific guild for faster updates
         # Due to command limit (100), we use global sync only
@@ -210,6 +218,24 @@ class TicketBot(commands.Bot):
         # Load auto-chat configuration from Firebase
         await load_auto_chat_config()
         bot_logger.info("Auto-chat sender ready")
+
+    # Member count updater task
+    @tasks.loop(minutes=5)
+    async def member_count_updater_task(self):
+        """Update member count voice channel every 5 minutes"""
+        for guild in self.guilds:
+            try:
+                await update_member_count_channel(guild)
+            except Exception as e:
+                bot_logger.error(f"Error updating member count for guild {guild.id}: {e}")
+
+    @member_count_updater_task.before_loop
+    async def before_member_count_updater_task(self):
+        """Wait for bot to be ready before starting task"""
+        await self.wait_until_ready()
+        # Load member count configuration from Firebase
+        await load_member_count_config()
+        bot_logger.info("Member count updater ready")
 
 
 bot = TicketBot()
@@ -1565,6 +1591,29 @@ async def autochatconfig(interaction: discord.Interaction):
 async def resetautochatmessages(interaction: discord.Interaction):
     """Reset auto-chat messages to default"""
     await reset_auto_chat_messages_command(interaction)
+
+
+# ============ MEMBER COUNT SYSTEM COMMANDS ============
+
+@bot.tree.command(name="togglemembercount", description="Toggle member count voice channel on/off (admin only)")
+@app_commands.default_permissions(administrator=True)
+async def togglemembercount(interaction: discord.Interaction):
+    """Toggle member count voice channel on/off"""
+    await toggle_member_count_command(interaction)
+
+
+@bot.tree.command(name="setmembercountchannel", description="Set the member count voice channel (admin only)")
+@app_commands.default_permissions(administrator=True)
+async def setmembercountchannel(interaction: discord.Interaction, channel: discord.VoiceChannel):
+    """Set the member count voice channel"""
+    await set_member_count_channel_command(interaction, channel)
+
+
+@bot.tree.command(name="setmembercountname", description="Set member count channel name template (admin only)")
+@app_commands.default_permissions(administrator=True)
+async def setmembercountname(interaction: discord.Interaction, name: str):
+    """Set member count channel name template"""
+    await set_member_count_name_command(interaction, name)
 
 
 # ============ STORE SYSTEM COMMANDS ============

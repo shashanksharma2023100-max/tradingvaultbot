@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Member Count - Trading Vault{% endblock %}
+
+{% block content %}
+<h1><i class="bi bi-people"></i> Member Count Voice Channel</h1>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-gear"></i> Member Count Configuration
+            </div>
+            <div class="card-body">
+                <form id="membercount-config-form">
+                    <div class="mb-3">
+                        <label class="form-label">Enable Member Count Channel</label>
+                        <select class="form-select" id="membercount-enabled">
+                            <option value="true">Enabled</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Channel Name Template</label>
+                        <input type="text" class="form-control" id="membercount-name" value="👥 Members: {count}" placeholder="Use {count} for member count">
+                        <small class="text-muted">Use {count} as placeholder for the member count</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Update Interval (seconds)</label>
+                        <input type="number" class="form-control" id="membercount-interval" value="300" min="60">
+                        <small class="text-muted">Minimum 60 seconds (1 minute)</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Existing Channel ID (optional)</label>
+                        <input type="text" class="form-control" id="membercount-channel-id" placeholder="Leave empty to create new channel">
+                        <small class="text-muted">If empty, bot will create a new channel at the top</small>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Save Configuration</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Information
+            </div>
+            <div class="card-body">
+                <h5>What this does:</h5>
+                <p>Creates a voice channel at the top of your server that shows the total member count and updates automatically.</p>
+                
+                <h5 class="mt-4">Features:</h5>
+                <ul>
+                    <li>Auto-updates member count</li>
+                    <li>Customizable channel name</li>
+                    <li>Adjustable update interval</li>
+                    <li>Positioned at top of channel list</li>
+                </ul>
+                
+                <h5 class="mt-4">Discord Commands:</h5>
+                <ul>
+                    <li><code>/togglemembercount</code> - Toggle on/off</li>
+                    <li><code>/setmembercountchannel</code> - Set existing channel</li>
+                    <li><code>/setmembercountname</code> - Set name template</li>
+                </ul>
+                
+                <div class="alert alert-warning mt-4">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <strong>Note:</strong> Bot needs "Manage Channels" permission to create/edit voice channels.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadMemberCountConfig() {
+        try {
+            const response = await axios.get('/dashboard/api/membercount/config');
+            const config = response.data;
+            
+            document.getElementById('membercount-enabled').value = config.enabled ? 'true' : 'false';
+            document.getElementById('membercount-name').value = config.channel_name || '👥 Members: {count}';
+            document.getElementById('membercount-interval').value = config.update_interval || 300;
+            document.getElementById('membercount-channel-id').value = config.channel_id || '';
+        } catch (error) {
+            console.error('Error loading member count config:', error);
+        }
+    }
+    
+    document.getElementById('membercount-config-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            const config = {
+                enabled: document.getElementById('membercount-enabled').value === 'true',
+                channel_name: document.getElementById('membercount-name').value,
+                update_interval: parseInt(document.getElementById('membercount-interval').value),
+                channel_id: document.getElementById('membercount-channel-id').value
+            };
+            
+            await axios.post('/dashboard/api/membercount/config', config);
+            alert('Configuration saved successfully!');
+        } catch (error) {
+            console.error('Error saving config:', error);
+            alert('Error saving configuration');
+        }
+    });
+    
+    loadMemberCountConfig();
+</script>
+{% endblock %}

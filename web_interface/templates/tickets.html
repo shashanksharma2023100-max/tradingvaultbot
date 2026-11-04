@@ -3,46 +3,285 @@
 {% block title %}Tickets - Trading Vault{% endblock %}
 
 {% block content %}
-<h1><i class="bi bi-ticket-detailed"></i> Tickets</h1>
-
-<div class="alert alert-info mt-4">
-    <i class="bi bi-info-circle"></i>
-    <strong>Note:</strong> Ticket management is done through Discord. Use the bot commands in your server to create, close, and manage tickets.
-</div>
+<h1><i class="bi bi-ticket-detailed"></i> Ticket Management</h1>
 
 <div class="row mt-4">
-    <div class="col-md-12">
+    <div class="col-md-3">
         <div class="card">
             <div class="card-header">
-                <i class="bi bi-list-check"></i> Ticket Information
+                <i class="bi bi-gear"></i> Configuration
             </div>
             <div class="card-body">
-                <h5>How to use tickets:</h5>
-                <ul>
-                    <li>Use <code>/ticketpanel</code> to create the ticket panel in your server</li>
-                    <li>Use <code>/purchasepanel</code> to create the purchase panel</li>
-                    <li>Users can click buttons to create tickets</li>
-                    <li>Staff can use ticket controls to close, claim, and manage tickets</li>
-                </ul>
-                
-                <h5 class="mt-4">Ticket Types:</h5>
-                <ul>
-                    <li><strong>General Support:</strong> For general help and support</li>
-                    <li><strong>Account Issue:</strong> For account-related problems</li>
-                    <li><strong>Purchase:</strong> For buying items (capes, accounts, nitro, etc.)</li>
-                </ul>
-                
-                <h5 class="mt-4">Ticket Features:</h5>
-                <ul>
-                    <li>Auto-close confirmation dialog</li>
-                    <li>Reopen closed tickets</li>
-                    <li>User DM notifications</li>
-                    <li>Transcript logging</li>
-                    <li>Priority system (Low, Medium, High)</li>
-                    <li>Staff claiming system</li>
-                </ul>
+                <button class="btn btn-outline-primary w-100 mb-2" data-bs-toggle="modal" data-bs-target="#configModal">
+                    <i class="bi bi-gear"></i> Configure System
+                </button>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <i class="bi bi-list"></i> Active Tickets
+            </div>
+            <div class="card-body">
+                <div id="tickets-loading" class="loading">
+                    <i class="bi bi-arrow-repeat"></i>
+                    <p class="mt-3">Loading tickets...</p>
+                </div>
+                <div id="tickets-list" style="display: none;">
+                </div>
+                <div id="no-tickets" style="display: none;" class="text-center py-3">
+                    <p class="text-muted">No active tickets</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <div class="card" id="ticket-detail-card" style="display: none;">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-chat"></i> <span id="detail-ticket-id">Ticket #</span></span>
+                <button class="btn btn-sm btn-danger" onclick="closeTicket()">
+                    <i class="bi bi-x-circle"></i> Close Ticket
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="ticket-messages" style="max-height: 400px; overflow-y: auto; margin-bottom: 20px;">
+                </div>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="ticket-message-input" placeholder="Type a message...">
+                    <button class="btn btn-primary" onclick="sendTicketMessage()">
+                        <i class="bi bi-send"></i> Send
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card" id="no-ticket-selected">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-ticket-detailed" style="font-size: 3rem; color: var(--secondary-color);"></i>
+                <p class="mt-3 text-muted">Select a ticket from the list to view details</p>
             </div>
         </div>
     </div>
 </div>
+
+<!-- Configuration Modal -->
+<div class="modal fade" id="configModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Ticket Configuration</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="tickets-config-form">
+                    <div class="mb-3">
+                        <label class="form-label">Support Role ID</label>
+                        <input type="text" class="form-control" id="support-role-id" placeholder="Role ID">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Ticket Category ID</label>
+                        <input type="text" class="form-control" id="category-id" placeholder="Category ID">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Log Channel ID</label>
+                        <input type="text" class="form-control" id="log-channel-id" placeholder="Channel ID">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Rating Channel ID</label>
+                        <input type="text" class="form-control" id="rating-channel-id" placeholder="Channel ID">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Vouch Channel ID</label>
+                        <input type="text" class="form-control" id="vouch-channel-id" placeholder="Channel ID">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="saveConfig()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentTicketId = null;
+    
+    async function loadTicketsConfig() {
+        try {
+            const response = await axios.get('/dashboard/api/tickets/config');
+            const config = response.data;
+            
+            document.getElementById('support-role-id').value = config.support_role_id || '';
+            document.getElementById('category-id').value = config.category_id || '';
+            document.getElementById('log-channel-id').value = config.log_channel_id || '';
+            document.getElementById('rating-channel-id').value = config.rating_channel_id || '';
+            document.getElementById('vouch-channel-id').value = config.vouch_channel_id || '';
+        } catch (error) {
+            console.error('Error loading tickets config:', error);
+        }
+    }
+    
+    async function saveConfig() {
+        try {
+            const config = {
+                support_role_id: document.getElementById('support-role-id').value,
+                category_id: document.getElementById('category-id').value,
+                log_channel_id: document.getElementById('log-channel-id').value,
+                rating_channel_id: document.getElementById('rating-channel-id').value,
+                vouch_channel_id: document.getElementById('vouch-channel-id').value
+            };
+            
+            await axios.post('/dashboard/api/tickets/config', config);
+            alert('Configuration saved successfully!');
+            bootstrap.Modal.getInstance(document.getElementById('configModal')).hide();
+        } catch (error) {
+            console.error('Error saving config:', error);
+            alert('Error saving configuration');
+        }
+    }
+    
+    async function loadTickets() {
+        try {
+            console.log('[DEBUG] Loading tickets...');
+            const response = await axios.get('/dashboard/api/tickets');
+            console.log('[DEBUG] Tickets response:', response.data);
+            const tickets = response.data;
+            
+            document.getElementById('tickets-loading').style.display = 'none';
+            
+            if (tickets.status === 'error') {
+                console.error('[DEBUG] API returned error:', tickets.message);
+                document.getElementById('tickets-loading').innerHTML = `<p class="text-danger">Error: ${tickets.message}</p>`;
+                return;
+            }
+            
+            if (Object.keys(tickets).length === 0) {
+                console.log('[DEBUG] No tickets found');
+                document.getElementById('no-tickets').style.display = 'block';
+                return;
+            }
+            
+            console.log('[DEBUG] Found tickets:', tickets.length);
+            document.getElementById('tickets-list').style.display = 'block';
+            const list = document.getElementById('tickets-list');
+            list.innerHTML = '';
+            
+            for (const [ticketId, ticket] of Object.entries(tickets)) {
+                const userId = ticket.user_id || 'Unknown';
+                const ticketType = ticket.ticket_type || 'Support';
+                const createdAt = ticket.created_at || 'Unknown';
+                
+                list.innerHTML += `
+                    <div class="card mb-2 ticket-item" style="cursor: pointer;" onclick="selectTicket('${ticketId}')">
+                        <div class="card-body py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>${ticketType}</strong>
+                                    <small class="text-muted d-block">User: ${userId}</small>
+                                </div>
+                                <small class="text-muted">${new Date(createdAt).toLocaleString()}</small>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            console.error('[DEBUG] Error loading tickets:', error);
+            document.getElementById('tickets-loading').innerHTML = '<p class="text-danger">Error loading tickets</p>';
+        }
+    }
+    
+    async function selectTicket(ticketId) {
+        currentTicketId = ticketId;
+        document.getElementById('detail-ticket-id').textContent = `Ticket #${ticketId}`;
+        document.getElementById('ticket-detail-card').style.display = 'block';
+        document.getElementById('no-ticket-selected').style.display = 'none';
+        
+        // Load ticket messages
+        document.getElementById('ticket-messages').innerHTML = '<div class="loading"><i class="bi bi-arrow-repeat"></i><p class="mt-3">Loading messages...</p></div>';
+        
+        try {
+            const response = await axios.get(`/dashboard/api/tickets/${ticketId}/messages`);
+            const messages = response.data;
+            
+            if (messages.length === 0) {
+                document.getElementById('ticket-messages').innerHTML = '<div class="alert alert-info">No messages in this ticket yet.</div>';
+                return;
+            }
+            
+            let messagesHtml = '';
+            messages.reverse().forEach(msg => {
+                const timestamp = new Date(msg.timestamp).toLocaleString();
+                const isBot = msg.is_bot ? '🤖' : '👤';
+                const isDashboard = msg.content.includes('🤖 **Dashboard Message**');
+                const badge = isDashboard ? '<span class="badge bg-warning">Dashboard</span>' : '';
+                
+                messagesHtml += `
+                    <div class="card mb-2 ${isBot ? 'border-secondary' : ''}">
+                        <div class="card-body py-2">
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">${isBot} <strong>${msg.author_name}</strong> ${badge}</small>
+                                <small class="text-muted">${timestamp}</small>
+                            </div>
+                            <p class="mt-2 mb-0">${msg.content}</p>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('ticket-messages').innerHTML = messagesHtml;
+        } catch (error) {
+            console.error('Error loading messages:', error);
+            document.getElementById('ticket-messages').innerHTML = '<p class="text-danger">Error loading messages</p>';
+        }
+    }
+    
+    async function sendTicketMessage() {
+        if (!currentTicketId) return;
+        
+        const message = document.getElementById('ticket-message-input').value;
+        if (!message.trim()) return;
+        
+        try {
+            await axios.post(`/dashboard/api/tickets/${currentTicketId}/message`, { message });
+            document.getElementById('ticket-message-input').value = '';
+            alert('Message sent successfully!');
+            
+            // Reload ticket messages
+            selectTicket(currentTicketId);
+        } catch (error) {
+            console.error('Error sending message:', error);
+            alert('Error sending message');
+        }
+    }
+    
+    async function closeTicket() {
+        if (!currentTicketId) return;
+        
+        if (!confirm('Are you sure you want to close this ticket?')) return;
+        
+        try {
+            await axios.post(`/dashboard/api/tickets/${currentTicketId}/close`);
+            alert('Ticket closed successfully!');
+            currentTicketId = null;
+            document.getElementById('ticket-detail-card').style.display = 'none';
+            document.getElementById('no-ticket-selected').style.display = 'block';
+            loadTickets();
+        } catch (error) {
+            console.error('Error closing ticket:', error);
+            alert('Error closing ticket');
+        }
+    }
+    
+    // Load on page load
+    loadTicketsConfig();
+    loadTickets();
+    
+    // Auto-refresh tickets every 30 seconds
+    setInterval(loadTickets, 30000);
+</script>
 {% endblock %}

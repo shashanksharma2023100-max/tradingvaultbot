@@ -30,7 +30,6 @@ class OpenTicketModal(discord.ui.Modal, title="Create Ticket"):
     )
 
     async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer()
         from .ticket_management import create_ticket  # Import here to avoid circular dependency
         await create_ticket(
             interaction,

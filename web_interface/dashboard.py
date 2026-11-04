@@ -83,6 +83,12 @@ def invites():
     return render_template('invites.html')
 
 
+@dashboard_app.route('/membercount')
+def membercount():
+    """Member count configuration page"""
+    return render_template('membercount.html')
+
+
 # API Routes
 @dashboard_app.route('/api/status')
 def api_status():
@@ -226,3 +232,176 @@ def api_invites():
         return jsonify(invites)
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/invites/config', methods=['GET', 'POST'])
+def api_invites_config():
+    """Get or update invite configuration"""
+    if request.method == 'GET':
+        try:
+            config = run_async(get_document("config", "invites"))
+            return jsonify(config or {})
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    else:
+        try:
+            data = request.json
+            success = run_async(set_document("config", "invites", data))
+            if success:
+                return jsonify({"status": "success"})
+            return jsonify({"status": "error"}), 500
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/tickets/config', methods=['GET', 'POST'])
+def api_tickets_config():
+    """Get or update ticket configuration"""
+    if request.method == 'GET':
+        try:
+            config = run_async(get_document("config", "tickets"))
+            return jsonify(config or {})
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    else:
+        try:
+            data = request.json
+            success = run_async(set_document("config", "tickets", data))
+            if success:
+                return jsonify({"status": "success"})
+            return jsonify({"status": "error"}), 500
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/tickets', methods=['GET'])
+def api_tickets():
+    """Get all active tickets from Discord channels"""
+    try:
+        from ticket_bot import bot
+        from config import CATEGORY_ID, SYNC_GUILD_ID
+        
+        if not bot:
+            return jsonify([])
+        
+        # Get the guild
+        guild = bot.get_guild(SYNC_GUILD_ID) if SYNC_GUILD_ID else None
+        if not guild:
+            guild = next(iter(bot.guilds), None) if bot.guilds else None
+        
+        if not guild:
+            return jsonify([])
+        
+        category = guild.get_channel(CATEGORY_ID)
+        if not category:
+            return jsonify([])
+        
+        tickets = []
+        for channel in category.text_channels:
+            # Show ALL channels in the category, not just those starting with 'ticket-'
+            tickets.append({
+                'id': str(channel.id),
+                'name': channel.name,
+                'topic': channel.topic,
+                'created_at': channel.created_at.isoformat() if channel.created_at else None
+            })
+        
+        return jsonify(tickets)
+    except Exception as e:
+        print(f"Error fetching tickets: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/tickets/<ticket_id>/message', methods=['POST'])
+def api_send_ticket_message(ticket_id):
+    """Send a message to a ticket"""
+    try:
+        data = request.json
+        message = data.get('message')
+        
+        if not message:
+            return jsonify({"status": "error", "message": "Message is required"}), 400
+        
+        # Get bot instance to send message
+        from ticket_bot import bot
+        channel = bot.get_channel(int(ticket_id))
+        if not channel:
+            return jsonify({"status": "error", "message": "Channel not found"}), 404
+        
+        # Send message as bot (schedule async task)
+        asyncio.create_task(channel.send(f"🤖 **Dashboard Message:** {message}"))
+        
+        return jsonify({"status": "success"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/tickets/<ticket_id>/messages', methods=['GET'])
+def api_get_ticket_messages(ticket_id):
+    """Get messages from a ticket channel"""
+    try:
+        from ticket_bot import bot
+        channel = bot.get_channel(int(ticket_id))
+        if not channel:
+            return jsonify({"status": "error", "message": "Channel not found"}), 404
+        
+        # Fetch messages asynchronously
+        async def fetch_messages():
+            messages = []
+            async for msg in channel.history(limit=50, oldest_first=False):
+                messages.append({
+                    'id': str(msg.id),
+                    'author': str(msg.author),
+                    'author_name': msg.author.name,
+                    'content': msg.content,
+                    'timestamp': msg.created_at.isoformat(),
+                    'is_bot': msg.author.bot
+                })
+            return messages
+        
+        messages = run_async(fetch_messages())
+        return jsonify(messages)
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/tickets/<ticket_id>/close', methods=['POST'])
+def api_close_ticket(ticket_id):
+    """Close a ticket"""
+    try:
+        from firebase_client import delete_document
+        # Get ticket data first
+        ticket_data = run_async(get_document("tickets", f"active_{ticket_id}"))
+        
+        if not ticket_data:
+            return jsonify({"status": "error", "message": "Ticket not found"}), 404
+        
+        # Move to closed tickets
+        run_async(set_document("tickets", f"closed_{ticket_id}", ticket_data))
+        run_async(delete_document("tickets", f"active_{ticket_id}"))
+        
+        return jsonify({"status": "success"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@dashboard_app.route('/api/membercount/config', methods=['GET', 'POST'])
+def api_membercount_config():
+    """Get or update member count voice channel configuration"""
+    if request.method == 'GET':
+        try:
+            config = run_async(get_document("config", "member_count"))
+            return jsonify(config or {})
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    else:
+        try:
+            data = request.json
+            success = run_async(set_document("config", "member_count", data))
+            if success:
+                return jsonify({"status": "success"})
+            return jsonify({"status": "error"}), 500
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500

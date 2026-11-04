@@ -3,36 +3,64 @@
 {% block title %}Invites - Trading Vault{% endblock %}
 
 {% block content %}
-<h1><i class="bi bi-people"></i> Invite Tracker</h1>
+<h1><i class="bi bi-people"></i> Invite System</h1>
 
-<div class="card mt-4">
-    <div class="card-header">
-        <i class="bi bi-list"></i> Invite Data
-    </div>
-    <div class="card-body">
-        <div id="invites-loading" class="loading">
-            <i class="bi bi-arrow-repeat"></i>
-            <p class="mt-3">Loading invite data...</p>
-        </div>
-        <div id="invites-container" style="display: none;">
-            <div class="table-responsive">
-                <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>User ID</th>
-                            <th>Inviter ID</th>
-                            <th>Invite Code</th>
-                            <th>Total Invites</th>
-                        </tr>
-                    </thead>
-                    <tbody id="invites-table">
-                    </tbody>
-                </table>
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-gear"></i> Invite Configuration
+            </div>
+            <div class="card-body">
+                <form id="invites-config-form">
+                    <div class="mb-3">
+                        <label class="form-label">Invite Announcement Channel ID</label>
+                        <input type="text" class="form-control" id="invite-channel-id" placeholder="Channel ID">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Leaderboard Channel ID</label>
+                        <input type="text" class="form-control" id="leaderboard-channel-id" placeholder="Channel ID">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Leaderboard Update Interval (seconds)</label>
+                        <input type="number" class="form-control" id="leaderboard-interval" value="30" min="10">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Save Configuration</button>
+                </form>
             </div>
         </div>
-        <div id="no-invites" style="display: none;" class="text-center py-5">
-            <i class="bi bi-people" style="font-size: 3rem; color: var(--secondary-color);"></i>
-            <p class="mt-3 text-muted">No invite data found</p>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-list"></i> Invite Data
+            </div>
+            <div class="card-body">
+                <div id="invites-loading" class="loading">
+                    <i class="bi bi-arrow-repeat"></i>
+                    <p class="mt-3">Loading invite data...</p>
+                </div>
+                <div id="invites-container" style="display: none;">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>User ID</th>
+                                    <th>Total Invites</th>
+                                    <th>Valid Invites</th>
+                                </tr>
+                            </thead>
+                            <tbody id="invites-table">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="no-invites" style="display: none;" class="text-center py-5">
+                    <i class="bi bi-people" style="font-size: 3rem; color: var(--secondary-color);"></i>
+                    <p class="mt-3 text-muted">No invite data found</p>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -40,6 +68,19 @@
 
 {% block scripts %}
 <script>
+    async function loadInvitesConfig() {
+        try {
+            const response = await axios.get('/dashboard/api/invites/config');
+            const config = response.data;
+            
+            document.getElementById('invite-channel-id').value = config.invite_channel_id || '';
+            document.getElementById('leaderboard-channel-id').value = config.leaderboard_channel_id || '';
+            document.getElementById('leaderboard-interval').value = config.leaderboard_interval || 30;
+        } catch (error) {
+            console.error('Error loading invites config:', error);
+        }
+    }
+    
     async function loadInvites() {
         try {
             const response = await axios.get('/dashboard/api/invites');
@@ -47,7 +88,21 @@
             
             document.getElementById('invites-loading').style.display = 'none';
             
-            if (Object.keys(invites).length === 0) {
+            // Flatten invite data across all guilds
+            let allInvites = [];
+            for (const [guildId, guildData] of Object.entries(invites)) {
+                if (guildData.invites) {
+                    for (const [userId, data] of Object.entries(guildData.invites)) {
+                        allInvites.push({
+                            userId: userId,
+                            totalInvites: data.total_invites || 0,
+                            validInvites: data.valid_invites || 0
+                        });
+                    }
+                }
+            }
+            
+            if (allInvites.length === 0) {
                 document.getElementById('no-invites').style.display = 'block';
                 return;
             }
@@ -56,17 +111,15 @@
             const tbody = document.getElementById('invites-table');
             tbody.innerHTML = '';
             
-            for (const [userId, data] of Object.entries(invites)) {
-                const totalInvites = data.total_invites || 0;
-                const inviterId = data.inviter_id || 'N/A';
-                const inviteCode = data.invite_code || 'N/A';
-                
+            // Sort by total invites
+            allInvites.sort((a, b) => b.totalInvites - a.totalInvites);
+            
+            for (const invite of allInvites) {
                 tbody.innerHTML += `
                     <tr>
-                        <td><code>${userId}</code></td>
-                        <td><code>${inviterId}</code></td>
-                        <td>${inviteCode}</td>
-                        <td>${totalInvites}</td>
+                        <td><code>${invite.userId}</code></td>
+                        <td>${invite.totalInvites}</td>
+                        <td>${invite.validInvites}</td>
                     </tr>
                 `;
             }
@@ -76,6 +129,24 @@
         }
     }
     
+    document.getElementById('invites-config-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            const config = {
+                invite_channel_id: document.getElementById('invite-channel-id').value,
+                leaderboard_channel_id: document.getElementById('leaderboard-channel-id').value,
+                leaderboard_interval: parseInt(document.getElementById('leaderboard-interval').value)
+            };
+            
+            await axios.post('/dashboard/api/invites/config', config);
+            alert('Configuration saved successfully!');
+        } catch (error) {
+            console.error('Error saving config:', error);
+            alert('Error saving configuration');
+        }
+    });
+    
+    loadInvitesConfig();
     loadInvites();
 </script>
 {% endblock %}

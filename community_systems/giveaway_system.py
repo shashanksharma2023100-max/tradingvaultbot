@@ -280,26 +280,39 @@ async def get_valid_invite_count(user_id: int, guild: discord.Guild) -> tuple[in
         invites_data = await get_invites()
         
         user_id_str = str(user_id)
-        if user_id_str not in invites_data:
+        guild_id_str = str(guild.id)
+        
+        # Check if guild exists in invite data
+        if guild_id_str not in invites_data:
             return 0, 0
         
-        total_invites = invites_data[user_id_str].get("total_invites", 0)
+        # Check if user exists in guild's invite data
+        if user_id_str not in invites_data[guild_id_str].get("invites", {}):
+            return 0, 0
         
-        # Get list of invited users and check their account ages
-        invited_users = invites_data[user_id_str].get("invited_users", [])
+        user_invite_data = invites_data[guild_id_str]["invites"][user_id_str]
+        total_invites = user_invite_data.get("total_invites", 0)
+        
+        # Check account ages of all members in the guild to find who this user invited
+        # by checking the members data
         valid_invites = 0
+        members_data = invites_data[guild_id_str].get("members", {})
         
-        for invited_user_id in invited_users:
-            member = guild.get_member(int(invited_user_id))
-            if member:
-                # Check if account is older than 10 days
-                account_age = datetime.now(timezone.utc) - member.created_at
-                if account_age.days >= 10:
-                    valid_invites += 1
+        for member_id_str, member_data in members_data.items():
+            if member_data.get("inviter_id") == user_id_str:
+                # This member was invited by the user
+                member = guild.get_member(int(member_id_str))
+                if member:
+                    # Check if account is older than 10 days
+                    account_age = datetime.now(timezone.utc) - member.created_at
+                    if account_age.days >= 10:
+                        valid_invites += 1
         
         return valid_invites, total_invites
     except Exception as e:
         print(f"Error getting invite count: {e}")
+        import traceback
+        traceback.print_exc()
         return 0, 0
 
 
@@ -620,12 +633,14 @@ async def endgiveaway_command(interaction: discord.Interaction, giveaway_id: str
         await interaction.response.send_message("Only staff can end giveaways.", ephemeral=True)
         return
 
+    await interaction.response.defer(ephemeral=True)
+
     # Find the giveaway by ID
     if giveaway_id in GIVEAWAYS:
         await end_giveaway_logic(giveaway_id, interaction.client)
-        await interaction.response.send_message(f"Giveaway `{giveaway_id}` ended successfully!", ephemeral=True)
+        await interaction.followup.send(f"Giveaway `{giveaway_id}` ended successfully!", ephemeral=True)
     else:
-        await interaction.response.send_message(f"Giveaway `{giveaway_id}` not found.", ephemeral=True)
+        await interaction.followup.send(f"Giveaway `{giveaway_id}` not found.", ephemeral=True)
 
 
 async def reroll_command(interaction: discord.Interaction, giveaway_id: str):
@@ -635,26 +650,29 @@ async def reroll_command(interaction: discord.Interaction, giveaway_id: str):
         await interaction.response.send_message("Only staff can reroll giveaways.", ephemeral=True)
         return
 
+    await interaction.response.defer(ephemeral=True)
+
     # Find the giveaway by ID
     if giveaway_id not in GIVEAWAYS:
-        await interaction.response.send_message(f"Giveaway `{giveaway_id}` not found.", ephemeral=True)
+        await interaction.followup.send(f"Giveaway `{giveaway_id}` not found.", ephemeral=True)
         return
 
     giveaway = GIVEAWAYS[giveaway_id]
     
-    if not giveaway["ended"]:
-        await interaction.response.send_message("This giveaway hasn't ended yet.", ephemeral=True)
+    if not giveaway.get("ended", False):
+        await interaction.followup.send("This giveaway hasn't ended yet.", ephemeral=True)
         return
     
-    if not giveaway["participants"]:
-        await interaction.response.send_message("No participants to reroll.", ephemeral=True)
+    participants = giveaway.get("participants", [])
+    if not participants:
+        await interaction.followup.send("No participants to reroll.", ephemeral=True)
         return
     
     # Remove previous winners from participants for reroll
     if "winners" in giveaway:
-        available_participants = [p for p in giveaway["participants"] if p not in giveaway["winners"]]
+        available_participants = [p for p in participants if p not in giveaway["winners"]]
         if not available_participants:
-            await interaction.response.send_message("No other participants to reroll.", ephemeral=True)
+            await interaction.followup.send("No other participants to reroll.", ephemeral=True)
             return
     else:
         available_participants = giveaway["participants"]

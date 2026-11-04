@@ -109,12 +109,14 @@ class SupportTicketControlView(discord.ui.View):
                 )
                 return
 
+            await interaction.response.defer(ephemeral=True)
+            
             embed = create_embed(
                 title="Confirm Close",
                 description="Are you sure you want to close this ticket? This action cannot be undone.",
                 color=discord.Color.orange()
             )
-            await interaction.response.send_message(embed=embed, view=ConfirmCloseView(), ephemeral=True)
+            await interaction.followup.send(embed=embed, view=ConfirmCloseView(), ephemeral=True)
         except discord.NotFound:
             await interaction.response.send_message("This ticket channel no longer exists.", ephemeral=True)
         except Exception as e:
@@ -234,12 +236,14 @@ class PurchaseTicketControlView(discord.ui.View):
                 )
                 return
 
+            await interaction.response.defer(ephemeral=True)
+            
             embed = create_embed(
                 title="Confirm Close",
                 description="Are you sure you want to close this ticket? This action cannot be undone.",
                 color=discord.Color.orange()
             )
-            await interaction.response.send_message(embed=embed, view=ConfirmCloseView(), ephemeral=True)
+            await interaction.followup.send(embed=embed, view=ConfirmCloseView(), ephemeral=True)
         except discord.NotFound:
             await interaction.response.send_message("This ticket channel no longer exists.", ephemeral=True)
         except Exception as e:

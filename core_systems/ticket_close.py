@@ -17,9 +17,12 @@ async def close_ticket_final(interaction: discord.Interaction):
     # Try to edit the message, but handle if interaction has expired
     try:
         await interaction.response.edit_message(content="Closing ticket and saving transcript...", view=None, embed=None)
-    except discord.NotFound:
-        # Interaction expired, send a new message instead
-        await channel.send("Closing ticket and saving transcript...")
+    except (discord.NotFound, discord.errors.HTTPException):
+        # Interaction expired or already acknowledged, send a new message instead
+        try:
+            await interaction.followup.send("Closing ticket and saving transcript...", ephemeral=True)
+        except:
+            await channel.send("Closing ticket and saving transcript...")
 
     # Build transcript
     lines = []
